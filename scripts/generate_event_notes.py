@@ -136,7 +136,7 @@ def generate_note(event, returns_by_symbol, assets_map, data_as_of):
         f"# {event.id} {event.name_ko}",
         "",
         f"- **일자**: {event.event_date}"
-        + (f" (📢 발표·공시일 {event.announce_date})"
+        + (f" (📢 공시·첫 보도일 {event.announce_date})"
            if event.announce_date and event.announce_date != event.event_date else "")
         + (f" (수익률 기준일 = 충격 개시일 {event.anchor})" if event.anchor != event.event_date else ""),
         f"- **분류**: {scale_label} · {cat}" + (f" · {event.sub_type}" if event.sub_type else ""),

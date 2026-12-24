@@ -99,11 +99,14 @@ def fetch_yahoo_api(yahoo_symbol, fetch_start, fetch_end):
             quote = r["indicators"]["quote"][0]
             adj = (r["indicators"].get("adjclose") or [{}])[0].get("adjclose") or quote.get("close") or []
             vols = quote.get("volume") or [None] * len(ts)
+            today_local = datetime.now(tz).date()
             by_date = {}
             for t, a, v in zip(ts, adj, vols):
                 if a is None:
                     continue
                 d = datetime.fromtimestamp(t, tz=tz).date()
+                if d >= today_local:
+                    continue  # 거래소 현지 기준 오늘 봉은 장중 값일 수 있어 저장하지 않는다
                 if d in by_date:
                     logger.warning("  같은 날짜 중복 봉 %s %s → 마지막 값 사용", yahoo_symbol, d)
                 by_date[d] = (d, float(a), int(v) if v is not None else None)

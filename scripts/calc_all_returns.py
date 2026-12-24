@@ -119,8 +119,12 @@ def calc_returns_for_pair(event, price_dict, asset_class=None):
     """단일 사건 × 단일 자산의 시점별 변화량 계산 (정의는 모듈 docstring 참조)"""
     anchor = event.anchor
     unit = unit_for(asset_class)
-    base, base_kind = resolve_base(price_dict, anchor)
+    base, base_kind = resolve_base(price_dict, anchor, asset_class)
     if base is None:
+        return []
+    # 상장 기준가는 그 사건의 직접영향 종목에만 쓴다. 우연히 비슷한 시기에 상장한 무관한 종목
+    # (예: 카카오뱅크 사건 4일 뒤 상장한 크래프톤)은 사건 전 가격이 없으므로 '없음'으로 둔다.
+    if base_kind == "listing_close" and base.symbol not in json.loads(event.affected_entities or "[]"):
         return []
 
     base_point = (float(base.adj_close), base.trade_date)

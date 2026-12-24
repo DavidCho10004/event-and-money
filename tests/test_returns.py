@@ -227,7 +227,7 @@ def _ipo_event(**fields):
 def test_listing_uses_first_close_and_has_no_pre_event_periods():
     """상장일부터 가격이 있으면 기준가 = 상장 첫날 종가, D-N·D0 없음"""
     pd_ = make_price_dict(LISTING, 500)
-    r = calc_by_period(_ipo_event(), pd_)
+    r = calc_by_period(_ipo_event(), pd_, "stock_kr")
     assert set(r) == {"D+1", "D+7", "D+30", "D+180", "D+365"}
     assert all(x.base_kind == "listing_close" and x.date_base == LISTING for x in r.values())
     assert r["D+1"].return_pct == pytest.approx(1.0)  # 100 → 101
@@ -236,7 +236,7 @@ def test_listing_uses_first_close_and_has_no_pre_event_periods():
 def test_listing_d0_is_against_ipo_price():
     """공모가·상장일 종가가 모두 있으면 D0 = 종가/공모가 − 1 (수정종가와 무관한 미조정 가격)"""
     pd_ = make_price_dict(LISTING, 500)
-    r = calc_by_period(_ipo_event(ipo_price=300000, close_d0=505000), pd_)
+    r = calc_by_period(_ipo_event(ipo_price=300000, close_d0=505000), pd_, "stock_kr")
     d0 = r["D0"]
     assert d0.base_kind == "ipo_price" and d0.unit == "pct"
     assert (d0.price_base, d0.price_end) == (300000, 505000)
@@ -248,7 +248,7 @@ def test_listing_d0_is_against_ipo_price():
 @pytest.mark.parametrize("fields", [{"ipo_price": 300000}, {"close_d0": 505000}])
 def test_listing_d0_missing_when_either_price_unknown(fields):
     """둘 중 하나라도 미확보면 D0를 만들지 않는다"""
-    assert "D0" not in calc_by_period(_ipo_event(**fields), make_price_dict(LISTING, 500))
+    assert "D0" not in calc_by_period(_ipo_event(**fields), make_price_dict(LISTING, 500), "stock_kr")
 
 
 def test_listing_d0_only_for_lead_symbol():
@@ -256,13 +256,22 @@ def test_listing_d0_only_for_lead_symbol():
     pd_ = make_price_dict(LISTING, 500)
     for p in pd_.values():
         p.symbol = "PARENT"
-    assert "D0" not in calc_by_period(_ipo_event(ipo_price=300000, close_d0=505000), pd_)
+    r = calc_by_period(_ipo_event(ipo_price=300000, close_d0=505000), pd_, "stock_kr")
+    assert "D0" not in r and "D+1" in r
+
+
+def test_unrelated_new_listing_gets_no_rows():
+    """직접영향 종목이 아닌데 비슷한 시기에 상장한 종목은 행을 만들지 않는다"""
+    pd_ = make_price_dict(LISTING, 500)
+    for p in pd_.values():
+        p.symbol = "OTHER"
+    assert calc_by_period(_ipo_event(), pd_, "stock_kr") == {}
 
 
 def test_ipo_fields_ignored_when_previous_close_exists():
     """직전 종가가 있는 종목은 공모가 필드가 있어도 일반 정의를 쓴다"""
     pd_ = make_price_dict(LISTING - timedelta(days=60), 600)
-    r = calc_by_period(_ipo_event(ipo_price=300000, close_d0=505000), pd_)
+    r = calc_by_period(_ipo_event(ipo_price=300000, close_d0=505000), pd_, "stock_kr")
     assert r["D0"].base_kind == "prev_close"
 
 
@@ -415,3 +424,25 @@ def test_known_numbers_hand_computed():
     assert r["D0"] == pytest.approx(-10.0)    # 90/100 − 1
     assert r["D+1"] == pytest.approx(-5.0)    # 95/100 − 1
     assert r["D+7"] == pytest.approx(10.0)    # 110/100 − 1
+
+
+# ── 상장 기준가 적용 범위와 지연 표시 (2026-12-24) ──────────────────────
+
+def test_listing_base_only_for_individual_stocks():
+    """이력이 사건 직후 시작해도 지수는 상장이 아니라 데이터 시작일 → 기준가 없음"""
+    from backend.services.return_def import resolve_base
+    anchor = date(1997, 7, 2)
+    prices = make_price_dict(anchor, 5)
+    assert resolve_base(prices, anchor, "equity_index") == (None, None)
+    base, kind = resolve_base(prices, anchor, "stock_kr")
+    assert kind == "listing_close" and base.trade_date == anchor
+
+
+def test_late_listing_price_is_flagged():
+    """상장 당일 가격이면 표시 없음, 상장일보다 늦은 가격으로 시작하면 † 표시"""
+    from types import SimpleNamespace
+    from backend.services.return_def import is_lagged, lag_days
+    on_time = SimpleNamespace(base_kind="listing_close", base_lag=-1, end_lag=0)
+    late = SimpleNamespace(base_kind="listing_close", base_lag=-5, end_lag=0)
+    assert lag_days(on_time) == 0 and not is_lagged(on_time)
+    assert lag_days(late) == 4 and is_lagged(late)

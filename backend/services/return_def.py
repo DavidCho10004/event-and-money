@@ -41,6 +41,7 @@ PERIOD_ORDER = [name for name, _ in PERIODS]
 SEARCH_RANGE = 10    # 주말/공휴일/폐장 대비 최대 탐색일
 LAG_FLAG_DAYS = 3    # 목표일과 실제 거래일 차이가 이보다 크면 화면에 '†' 표시
 
+LISTING_ASSET_CLASSES = ("stock_kr",)  # 상장 첫날 종가를 기준가로 쓸 수 있는 자산군
 UNIT_BY_ASSET_CLASS = {"bond": "bp", "volatility": "pt"}  # 그 외는 'pct'
 
 DEFINITION_NOTE = (
@@ -49,7 +50,7 @@ DEFINITION_NOTE = (
 )
 TIMEZONE_NOTE = (
     "시차 주의: 한국 장 마감 뒤 터진 미국·유럽발 사건은 KOSPI의 D0가 사건 전 움직임이고 첫 반응은 D+1이다. "
-    "원/달러도 2011년 이후 Yahoo 종가가 국내 고시보다 하루가량 앞선 값이라 반응이 D+1에 나타날 수 있다."
+    "원/달러도 2011년 이후 Yahoo 값이 국내 고시보다 하루가량 늦게 반영되어 반응이 D+1에 나타날 수 있다."
 )
 LAG_NOTE = f"† = 휴장 등으로 목표일과 실제 거래일이 {LAG_FLAG_DAYS}일 넘게 차이 남"
 LISTING_NOTE = (
@@ -76,15 +77,16 @@ def find_price_on_or_after(price_dict, target_date):
     return None
 
 
-def resolve_base(price_dict, anchor):
+def resolve_base(price_dict, anchor, asset_class=None):
     """기준가와 그 종류를 정한다 → (price, base_kind). 기준가를 정할 수 없으면 (None, None).
 
-    'listing_close'는 가격 이력이 anchor~anchor+10일 사이에 시작하는 종목(= 막 상장)에만 쓴다.
+    'listing_close'는 가격 이력이 anchor~anchor+10일 사이에 시작하는 개별 종목(= 막 상장)에만 쓴다.
+    지수·원자재 등은 상장이 아니라 데이터 공급 시작일일 뿐이므로 기준가 없음(미확보)으로 둔다.
     """
     base = find_price_on_or_before(price_dict, anchor - timedelta(days=1))
     if base:
         return base, "prev_close"
-    if price_dict:
+    if price_dict and asset_class in LISTING_ASSET_CLASSES:
         first_day = min(price_dict)
         if anchor <= first_day <= anchor + timedelta(days=SEARCH_RANGE):
             return price_dict[first_day], "listing_close"
@@ -123,6 +125,19 @@ def format_value(value, unit="pct", digits=None):
     return f"{rounded:+.{d}f}{suffix}" if rounded else f"{0:.{d}f}{suffix}"
 
 
+def lag_days(row):
+    """목표일과 실제 거래일의 차이(일) 중 큰 값.
+
+    listing_close는 기준일이 anchor 이후라 base_lag가 음수다(상장 당일 = −1).
+    상장일보다 늦은 가격으로 시작한 경우(예: 두산밥캣)를 드러내려고 늦은 일수로 바꿔 잰다.
+    """
+    base_lag = row.base_lag or 0
+    if row.base_kind == "listing_close":
+        base_lag = max(0, -base_lag - 1)
+    return max(base_lag, row.end_lag or 0)
+
+
 def is_lagged(row):
-    """휴장 등으로 목표일과 실제 거래일이 LAG_FLAG_DAYS일 넘게 벌어진 행인가"""
-    return max(row.base_lag or 0, row.end_lag or 0) > LAG_FLAG_DAYS
+    """휴장·데이터 공백으로 목표일과 실제 거래일이 LAG_FLAG_DAYS일 이상 벌어진 행인가"""
+    limit = LAG_FLAG_DAYS if row.base_kind != "listing_close" else 0
+    return lag_days(row) > limit

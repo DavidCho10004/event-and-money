@@ -38,6 +38,7 @@ templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.globals.update(
     format_value=return_def.format_value,
     is_lagged=return_def.is_lagged,
+    lag_days=return_def.lag_days,
     return_definition=return_def.DEFINITION_NOTE,
     timezone_note=return_def.TIMEZONE_NOTE,
     lag_note=return_def.LAG_NOTE,
@@ -313,12 +314,13 @@ def api_timeline(event_id: str, db: Session = Depends(get_db)):
     series = []
     for symbol in all_symbols:
         prices = _load_window(db, symbol, start, end)
-        base, base_kind = return_def.resolve_base({p.trade_date: p for p in prices}, anchor)
+        asset = assets_map.get(symbol)
+        base, base_kind = return_def.resolve_base(
+            {p.trade_date: p for p in prices}, anchor, asset.asset_class if asset else None)
         if base is None:
             continue
         base_price = float(base.adj_close)
 
-        asset = assets_map.get(symbol)
         series.append({
             "symbol": symbol,
             "name": asset.name_ko if asset else symbol,
@@ -356,7 +358,8 @@ def api_prices(event_id: str, symbol: str, db: Session = Depends(get_db)):
 
     anchor = event.anchor
     prices = _load_window(db, symbol, anchor - timedelta(days=45), anchor + timedelta(days=400))
-    base, base_kind = return_def.resolve_base({p.trade_date: p for p in prices}, anchor)
+    base, base_kind = return_def.resolve_base(
+        {p.trade_date: p for p in prices}, anchor, asset.asset_class if asset else None)
     if base is None:
         return JSONResponse({"error": "기준 종가 미확보"}, status_code=404)
 
