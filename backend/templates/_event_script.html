@@ -1,0 +1,356 @@
+<!-- 차트 모달 -->
+<div id="chartModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%;
+    background:rgba(0,0,0,0.5); z-index:1000; justify-content:center; align-items:center;">
+    <div style="background:#fff; border-radius:8px; padding:20px; width:90%; max-width:900px;
+        max-height:90vh; overflow-y:auto; position:relative;">
+        <button onclick="closeChart()" style="position:absolute; top:10px; right:15px;
+            background:none; border:none; font-size:24px; cursor:pointer; color:#666;">&times;</button>
+        <h3 id="chartTitle" style="margin-bottom:5px;"></h3>
+        <p id="chartSubtitle" style="font-size:12px; color:#666; margin-bottom:10px;"></p>
+        <div style="position:relative; height:350px;">
+            <canvas id="priceChart"></canvas>
+        </div>
+        <div id="chartLinks" style="margin-top:12px; display:flex; gap:10px;"></div>
+        <p style="font-size:11px; color:#aaa; margin-top:8px;">
+            Y축: 기준가 대비 변화 (<span id="chartBaseCaption">사건 전일 종가 = 0%</span>) | 점선: 사건일(D0)
+        </p>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3"></script>
+<script>
+const EVENT_ID = "{{ event.id }}";
+// 수익률 기준일 (충격 개시일이 따로 있으면 그 날짜). 차트의 D=0
+const ANCHOR_DATE = "{{ anchor }}";
+const UNIT_SUFFIX = { pct: "%", bp: "bp", pt: "pt" };
+
+// 단위별 값 표기 (+1.23% / +112bp / +5.2pt)
+function fmtValue(v, unit) {
+    const digits = { pct: 2, bp: 0, pt: 1 }[unit];
+    return `${v > 0 ? '+' : ''}${v.toFixed(digits)}${UNIT_SUFFIX[unit]}`;
+}
+let chartInstance = null;
+
+function getExternalUrl(symbol, yahooSymbol) {
+    const eventMs = new Date(ANCHOR_DATE).getTime();
+    const period1 = Math.floor(eventMs / 1000);
+    const period2 = period1 + 365 * 86400;
+
+    if (symbol === "^KS11") {
+        return {
+            url: "https://finance.naver.com/sise/sise_index.naver?code=KOSPI",
+            label: "네이버 증권에서 보기",
+            cls: "ext-link-naver"
+        };
+    }
+    const encoded = yahooSymbol.replace(/=/g, "%3D");
+    return {
+        url: `https://finance.yahoo.com/quote/${encoded}/chart?period1=${period1}&period2=${period2}`,
+        label: "Yahoo Finance에서 보기 (사건 기간)",
+        cls: "ext-link-yahoo"
+    };
+}
+
+function parsePeriodDays(period) {
+    if (!period) return null;
+    if (period === "D0") return 0;
+    const m = period.match(/D\+(\d+)/);
+    return m ? parseInt(m[1]) : null;
+}
+
+async function showChart(symbol, period) {
+    const modal = document.getElementById("chartModal");
+    modal.style.display = "flex";
+
+    document.getElementById("chartTitle").textContent = "로딩 중...";
+    document.getElementById("chartSubtitle").textContent = "";
+    document.getElementById("chartLinks").innerHTML = "";
+
+    const resp = await fetch(`/api/prices/${EVENT_ID}/${encodeURIComponent(symbol)}`);
+    const data = await resp.json();
+
+    if (data.error) {
+        document.getElementById("chartTitle").textContent = "데이터 없음";
+        return;
+    }
+
+    const periodLabel = period ? ` — ${period}` : "";
+    document.getElementById("chartTitle").textContent = `${data.asset_name} (${data.symbol})${periodLabel}`;
+    document.getElementById("chartSubtitle").textContent =
+        `${data.event_name} (${data.event_date}) | 기준가: ${data.base_price.toLocaleString()} (${data.base_date} 종가)`;
+    document.getElementById("chartBaseCaption").textContent = data.base_caption;
+    const unit = data.unit;
+
+    const link = getExternalUrl(data.symbol, data.yahoo_symbol);
+    document.getElementById("chartLinks").innerHTML =
+        `<a href="${link.url}" target="_blank" class="ext-link ${link.cls}">${link.label}</a>`;
+
+    const eventIdx = data.dates.findIndex(d => d >= ANCHOR_DATE);
+
+    const eventDateMs = new Date(ANCHOR_DATE).getTime();
+    const labels = data.dates.map(d => {
+        const diff = Math.round((new Date(d).getTime() - eventDateMs) / 86400000);
+        return diff;
+    });
+
+    // 기간 하이라이트 계산
+    let targetDays = parsePeriodDays(period);
+    // 상장 종목의 D0는 공모가 대비라 이 차트(상장 첫날 종가 = 0%)에 표시할 수 없다
+    if (targetDays === 0 && data.base_kind === "listing_close") targetDays = null;
+    let periodIdx = null;
+    let periodReturn = null;
+    if (targetDays !== null) {
+        // 표와 같은 규칙: 목표일 당일 또는 직후 거래일
+        const idx = labels.findIndex(d => d >= targetDays);
+        if (idx >= 0) {
+            periodIdx = idx;
+            periodReturn = data.returns[idx];
+        }
+    }
+
+    if (chartInstance) chartInstance.destroy();
+
+    const annotations = {
+        eventLine: {
+            type: "line",
+            xMin: eventIdx,
+            xMax: eventIdx,
+            borderColor: "#444",
+            borderWidth: 2,
+            borderDash: [6, 3],
+            label: {
+                display: true,
+                content: "D0",
+                position: "start",
+                backgroundColor: "#444",
+                font: { size: 10 },
+            }
+        },
+        zeroLine: {
+            type: "line",
+            yMin: 0,
+            yMax: 0,
+            borderColor: "#999",
+            borderWidth: 1,
+        }
+    };
+
+    if (periodIdx !== null) {
+        annotations.periodBox = {
+            type: "box",
+            xMin: data.dates.indexOf(data.base_date),
+            xMax: periodIdx,
+            backgroundColor: "rgba(255, 165, 0, 0.10)",
+            borderColor: "rgba(255, 165, 0, 0.3)",
+            borderWidth: 1,
+        };
+        const retText = periodReturn !== null
+            ? `${period}: ${fmtValue(periodReturn, unit)}`
+            : period;
+        annotations.periodLine = {
+            type: "line",
+            xMin: periodIdx,
+            xMax: periodIdx,
+            borderColor: "#e67e22",
+            borderWidth: 2,
+            borderDash: [4, 4],
+            label: {
+                display: true,
+                content: retText,
+                position: "end",
+                backgroundColor: "#e67e22",
+                font: { size: 11 },
+                padding: 4,
+            }
+        };
+    }
+
+    const ctx = document.getElementById("priceChart").getContext("2d");
+    chartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+            labels: labels,
+            datasets: [{
+                label: `기준가 대비 (${UNIT_SUFFIX[unit]})`,
+                data: data.returns,
+                borderColor: "#1a1a2e",
+                backgroundColor: "rgba(26,26,46,0.08)",
+                borderWidth: 2,
+                pointRadius: 0,
+                pointHitRadius: 8,
+                fill: true,
+                tension: 0.1,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            scales: {
+                x: {
+                    title: { display: true, text: "사건일 기준 경과일 (D)" },
+                    ticks: {
+                        callback: (val, idx) => {
+                            const v = labels[idx];
+                            if (v % 30 === 0) return `D${v >= 0 ? '+' : ''}${v}`;
+                            return null;
+                        },
+                        maxRotation: 0,
+                    }
+                },
+                y: {
+                    title: { display: true, text: `기준가 대비 (${UNIT_SUFFIX[unit]})` },
+                    ticks: { callback: v => `${v > 0 ? '+' : ''}${v}${UNIT_SUFFIX[unit]}` },
+                }
+            },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        title: (items) => {
+                            const idx = items[0].dataIndex;
+                            return `${data.dates[idx]} (D${labels[idx] >= 0 ? '+' : ''}${labels[idx]})`;
+                        },
+                        label: (item) => {
+                            const idx = item.dataIndex;
+                            return `${fmtValue(item.parsed.y, unit)}  (${data.prices[idx].toLocaleString()})`;
+                        }
+                    }
+                },
+                annotation: { annotations },
+                legend: { display: false },
+            }
+        }
+    });
+}
+
+function closeChart() {
+    document.getElementById("chartModal").style.display = "none";
+    if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+}
+
+document.getElementById("chartModal").addEventListener("click", function(e) {
+    if (e.target === this) closeChart();
+});
+
+document.addEventListener("keydown", function(e) {
+    if (e.key === "Escape") closeChart();
+});
+
+// ── 경로 차트: 매크로는 S&P 500·KOSPI·WTI의 1년, 마이크로는 직접영향·비교군의 사건 전후 ──
+const PATH_COLORS = { "^GSPC": "#6a4fc3", "^KS11": "#c26a00", "CL=F": "#0e8a6d" };
+const AFFECTED_COLORS = ["#6a4fc3", "#c26a00", "#0e8a6d"];   // 빨강·파랑은 상승·하락 표시에만 쓴다
+const COMPARABLE_COLORS = ["#7f8792", "#a7adb6", "#5d6570", "#c0c5cc"];
+// 점 모양: ▼ 30일 최저, ● 첫 회복, ▽ 1년 최저 또는 회복 뒤 다시 내린 최저
+const MARKS = {
+    low30: { pointStyle: "triangle", rotation: 180, hollow: false },
+    recover: { pointStyle: "circle", rotation: 0, hollow: false },
+    low365: { pointStyle: "triangle", rotation: 180, hollow: true },
+    relapse: { pointStyle: "triangle", rotation: 180, hollow: true },
+};
+
+function dayLabel(d) { return `D${d > 0 ? '+' : ''}${d}`; }
+function dayDiff(date, anchor) { return Math.round((new Date(date) - new Date(anchor)) / 86400000); }
+
+async function loadTimeline() {
+    const canvas = document.getElementById("timelineChart");
+    const resp = await fetch(`/api/timeline/${EVENT_ID}`);
+    const data = await resp.json();
+    if (!data.series || data.series.length === 0) {
+        canvas.style.display = "none";
+        const empty = document.getElementById("timelineEmpty");
+        empty.style.display = "block";
+        empty.textContent = "이 사건의 가격 데이터가 없습니다.";
+        return;
+    }
+
+    // 시장마다 휴장일이 달라 날짜 합집합을 x축으로 쓰고 없는 날은 빈 값으로 둔다
+    const dates = [...new Set(data.series.flatMap(s => s.data.map(d => d.date)))].sort();
+    const days = dates.map(d => dayDiff(d, data.anchor));
+    let affected = 0, comparable = 0;
+    const datasets = data.series.map(s => {
+        const values = Object.fromEntries(s.data.map(d => [d.date, d.value]));
+        const marks = Object.fromEntries(s.markers.map(m => [m.date, m]));
+        const isContext = s.role === "comparable";
+        const color = s.role === "path" ? PATH_COLORS[s.symbol]
+            : isContext ? COMPARABLE_COLORS[comparable++ % COMPARABLE_COLORS.length]
+            : AFFECTED_COLORS[affected++ % AFFECTED_COLORS.length];
+        const style = key => ctx => {
+            const m = marks[dates[ctx.dataIndex]];
+            return m ? MARKS[m.kind][key] : undefined;
+        };
+        return {
+            label: s.name + (isContext ? " (비교군)" : ""),
+            data: dates.map((d, i) => ({ x: days[i], y: values[d] ?? null })),
+            borderColor: color, backgroundColor: color,
+            borderWidth: isContext ? 1.5 : 2,
+            borderDash: isContext ? [4, 3] : [],
+            pointRadius: ctx => marks[dates[ctx.dataIndex]] ? 6 : 0,
+            pointHoverRadius: ctx => marks[dates[ctx.dataIndex]] ? 8 : 4,
+            pointStyle: ctx => style("pointStyle")(ctx) || "circle",
+            pointRotation: ctx => style("rotation")(ctx) || 0,
+            pointBackgroundColor: ctx => style("hollow")(ctx) ? "#fff" : color,
+            pointBorderColor: ctx => marks[dates[ctx.dataIndex]] && !style("hollow")(ctx) ? "#fff" : color,
+            pointBorderWidth: 2,
+            tension: 0, spanGaps: true, marks,
+        };
+    });
+
+    const line = (x, color, text, position) => ({
+        type: "line", xMin: x, xMax: x, borderColor: color, borderWidth: 1.5, borderDash: [5, 3],
+        label: { display: true, content: text, position, backgroundColor: color, font: { size: 10 }, padding: 3 },
+    });
+    const annotations = {
+        zeroLine: { type: "line", yMin: 0, yMax: 0, borderColor: "#999", borderWidth: 1 },
+        eventLine: line(0, "#444", "D0", "start"),
+    };
+    if (data.announce_date && data.announce_date !== data.event_date) {
+        const x = dayDiff(data.announce_date, data.anchor);
+        if (x > days[0] && x < 0) annotations.announceLine = line(x, "#8a8f99", "공시·첫 보도", "end");
+    }
+
+    // 마이너스 유가처럼 -100% 아래로 가는 값은 축을 -100%에서 자르고 글로 알린다
+    const below = data.series.flatMap(s => s.data.filter(d => d.value < -100).map(d => `${s.name} ${d.date} ${d.value.toFixed(1)}%`));
+    if (below.length) document.getElementById("timelineNote").textContent = `· 축 밖의 값: ${below.join(", ")} (종가가 마이너스)`;
+
+    // 매크로는 아직 오지 않은 구간도 빈 칸으로 보이게 1년 축을 유지한다
+    const lastDay = data.series[0].role === "path" ? 365 : days[days.length - 1];
+    const long = lastDay - days[0] > 120;
+    new Chart(canvas.getContext("2d"), {
+        type: "line",
+        data: { datasets },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            scales: {
+                x: {
+                    type: "linear", min: days[0], max: lastDay,
+                    grid: { color: "#f2f2f2" },
+                    ticks: { stepSize: long ? 60 : 15, maxRotation: 0, includeBounds: false, callback: v => dayLabel(v) },
+                },
+                y: {
+                    min: below.length ? -100 : undefined,
+                    grid: { color: "#f2f2f2" },
+                    ticks: { callback: v => `${v > 0 ? '+' : ''}${v}%` },
+                },
+            },
+            plugins: {
+                annotation: { annotations },
+                legend: { position: "bottom", labels: { font: { size: 11 }, boxWidth: 18, boxHeight: 1 } },
+                tooltip: {
+                    filter: item => item.parsed.y !== null,
+                    callbacks: {
+                        title: items => items.length ? `${dates[items[0].dataIndex]} (${dayLabel(days[items[0].dataIndex])})` : "",
+                        label: item => {
+                            const mark = item.dataset.marks[dates[item.dataIndex]];
+                            return `${item.dataset.label}: ${fmtValue(item.parsed.y, "pct")}${mark ? ` — ${mark.label}` : ""}`;
+                        },
+                    },
+                },
+            },
+        },
+    });
+}
+
+loadTimeline();
+</script>

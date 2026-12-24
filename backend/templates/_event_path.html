@@ -1,0 +1,33 @@
+{# 경로 차트(매크로: 1년, 마이크로: 사건 전후) + D+30 상위·하위 자산 + 방향이 뒤집힌 자산 #}
+{% import "_return_cell.html" as rc with context %}
+<h2>{% if event.scale == 'micro' %}사건 전후 가격 경로 <span class="h2-note">{% if event.announce_date and event.announce_date != event.event_date %}공시·첫 보도 전{% else %}D−45{% endif %} → D+30</span>
+    {% else %}1년 가격 경로 <span class="h2-note">D−30 → D+365</span>{% endif %}</h2>
+<div class="timeline-wrap">
+    <canvas id="timelineChart"></canvas>
+    <div id="timelineEmpty" style="display:none; color:#999; font-size:13px; text-align:center; padding:80px 20px;"></div>
+</div>
+<p class="fine">
+    사건 전일 종가 = 0%{% if has_listing_base %}, 상장 종목은 {{ listing_base }} = 0%{% endif %}.
+    ▼ 30일 안 최저 · ● 첫 회복{% if event.scale == 'micro' %} (대표 종목만, D+30 뒤의 움직임은 위 결론 문장에){% else %} · ▽ 그 뒤 더 낮아졌거나 회복 뒤 다시 내려간 최저{% endif %}
+    <span id="timelineNote"></span>
+</p>
+
+{% if insight.movers and (insight.movers.up or insight.movers.down) %}
+<h2>30일 뒤 가장 크게 움직인 자산 <span class="h2-note">지수·원자재·환율·섹터/테마 ETF {{ insight.movers.n }}개 가운데</span></h2>
+<div class="movers">
+    {% for title, items in [('오른 자산', insight.movers.up), ('내린 자산', insight.movers.down)] %}
+    <div>
+        <div class="fact-label">{{ title }}</div>
+        {% for m in items %}
+        <div class="mover"><span>{{ m.name }}</span><span class="{{ rc.value_class(m.value) }}">{{ format_value(m.value, 'pct', 1) }}</span></div>
+        {% else %}<div class="mover muted">없음</div>{% endfor %}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% if insight.reversals %}
+<p class="reversals"><b>일주일 뒤와 반년 뒤의 방향이 반대였던 자산</b>
+    {% for r in insight.reversals %}{{ r.name }} <span class="{{ rc.value_class(r.d7) }}">{{ format_value(r.d7, 'pct', 1) }}</span> → <span class="{{ rc.value_class(r.d180) }}">{{ format_value(r.d180, 'pct', 1) }}</span>{% if not loop.last %} · {% endif %}{% endfor %}
+    <span class="muted">(D+7 → D+180, 둘 다 1% 넘게 움직인 경우만)</span>
+</p>
+{% endif %}
