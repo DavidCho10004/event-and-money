@@ -608,7 +608,7 @@ def _event_compare_data(db, event_id, override_symbol=None):
 
 @app.get("/hypothesis", response_class=HTMLResponse)
 def hypothesis(request: Request, db: Session = Depends(get_db)):
-    """5대 가설 검증 결과 페이지 — Return 테이블에서 실시간 산출"""
+    """가설 8개 검정 결과 페이지 — DB에서 계산해 프로세스에 캐시 (정의: docs/hypotheses_main.md)"""
     results = run_hypotheses(db)
     return templates.TemplateResponse("hypothesis.html", {
         "request": request,
