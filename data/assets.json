@@ -113,8 +113,8 @@
     "name_en": "USD/KRW",
     "asset_class": "currency",
     "yahoo_symbol": "USDKRW=X",
-    "data_start": "2003-12-01",
-    "description": "미 달러 대비 한국 원화 환율"
+    "data_start": "2004-04-12",
+    "description": "미 달러 대비 한국 원화 환율 (Naver 고시환율)"
   },
   {
     "symbol": "USDJPY=X",

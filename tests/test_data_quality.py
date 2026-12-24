@@ -213,3 +213,24 @@ def test_report_outliers(db):
     total = db.query(Return).filter(Return.unit == "pct").count()
     ratio = len(outliers) / total if total else 0
     assert ratio < 0.05, f"이상치 비율 {ratio:.1%} — 데이터 오염 의심"
+
+
+def test_usdkrw_dates_match_known_day():
+    """원/달러 날짜가 밀리지 않았는지: 브렉시트 개표일(2016-06-24)의 급등이 그날 값에 있어야 한다"""
+    import sqlite3
+    db = sqlite3.connect(Path(__file__).resolve().parent.parent / "backend/db/eventandmoney.db")
+    rate = dict(db.execute("SELECT trade_date, adj_close FROM prices WHERE symbol='USDKRW=X' "
+                           "AND trade_date BETWEEN '2016-06-23' AND '2016-06-24'"))
+    db.close()
+    assert float(rate["2016-06-24"]) / float(rate["2016-06-23"]) - 1 > 0.02
+
+
+def test_naver_fx_skips_unfinished_day():
+    """새벽 3시(한국 시각) 전에는 전날 고시환율을 아직 확정값으로 보지 않는다"""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+    from datetime import date, datetime
+    from fetch_all_prices import parse_naver_fx
+    items = [{"localTradedAt": "2026-12-24", "closePrice": "1,334.30"},
+             {"localTradedAt": "2026-12-23", "closePrice": "1,338.50"}]
+    assert [r[0] for r in parse_naver_fx(items, datetime(2026, 12, 25, 1, 0))] == [date(2026, 12, 23)]
+    assert parse_naver_fx(items, datetime(2026, 12, 25, 4, 0))[0] == (date(2026, 12, 24), 1334.30, None)
