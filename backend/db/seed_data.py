@@ -138,14 +138,29 @@ def seed_assets():
     db = SessionLocal()
     try:
         inserted, skipped = 0, 0
+        updated = 0
         for row in assets_data:
-            if db.query(Asset).filter(Asset.symbol == row["symbol"]).first():
-                skipped += 1
-                continue
-
             data_start = None
             if row.get("data_start"):
                 data_start = date.fromisoformat(row["data_start"])
+
+            # 이미 있는 자산이면 메타데이터만 갱신(업서트) — assets.json 수정이 DB에 반영되도록
+            existing = db.query(Asset).filter(Asset.symbol == row["symbol"]).first()
+            if existing:
+                changed = False
+                for field, value in (
+                    ("name_ko", row["name_ko"]), ("name_en", row["name_en"]),
+                    ("asset_class", row["asset_class"]), ("data_start", data_start),
+                    ("yahoo_symbol", row.get("yahoo_symbol")), ("description", row.get("description")),
+                ):
+                    if getattr(existing, field) != value:
+                        setattr(existing, field, value)
+                        changed = True
+                if changed:
+                    updated += 1
+                else:
+                    skipped += 1
+                continue
 
             asset = Asset(
                 symbol=row["symbol"],
@@ -160,7 +175,7 @@ def seed_assets():
             inserted += 1
 
         db.commit()
-        logger.info("assets 시딩 완료: %d건 입력, %d건 스킵", inserted, skipped)
+        logger.info("assets 시딩 완료: %d건 입력, %d건 갱신, %d건 스킵", inserted, updated, skipped)
     except Exception as e:
         db.rollback()
         logger.error("assets 시딩 실패: %s", e)
