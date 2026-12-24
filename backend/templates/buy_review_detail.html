@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{% block title %}{{ data.head.name if data.found else data.code }} — 매수 검토{% endblock %}
-{% block og_title %}{{ data.head.name if data.found else data.code }} 수급 상세{% endblock %}
-{% block og_description %}외국인 지분율·투자자별 순매수 상세{% endblock %}
+{% block title %}{{ data.head.name if data.found else data.code }} — 함정 점검{% endblock %}
+{% block og_title %}{{ data.head.name if data.found else data.code }} 매수 전 함정 점검{% endblock %}
+{% block og_description %}10년 백테스트에서 확인된 함정 5가지 점검 결과 + 외국인 지분율·투자자별 순매수{% endblock %}
 
 {% block content %}
 <div style="max-width:640px;">
-    <a href="/buy-review?p={{ data.p }}" style="font-size:13px; color:#888; text-decoration:none;">← 매수 검토 목록</a>
+    <a href="/buy-review" style="font-size:13px; color:#888; text-decoration:none;">← 함정 점검으로</a>
 
     {% if not data.found %}
     <h1 style="margin-top:8px;">{{ data.code }}</h1>
     <div style="background:#fff8e1; border:1px solid #ffe082; border-radius:6px;
                 padding:10px 14px; margin:12px 0; font-size:13px; color:#8a6d3b;">
-        ⚠️ 스크리너 데이터에 없는 종목코드입니다. (상장폐지/우선주 미수집 등)
+        ⚠️ 수급 데이터에 없는 종목코드입니다. (상장폐지/우선주 미수집 등) — 점검할 수 없습니다.
     </div>
     {% else %}
 
@@ -19,6 +19,47 @@
         <h1 style="margin:0;">{{ data.head.name }}
             <span style="color:#999; font-size:13px; font-weight:normal;">{{ data.code }} · {{ data.market_name }}</span>
         </h1>
+    </div>
+
+    {% set grade_bg = {"A": "#c62828", "B": "#ef6c00", "C": "#757575"} %}
+    {% if data.is_stale %}
+    <div style="background:#fdecea; border:1px solid #f5b7b1; border-radius:6px;
+                padding:8px 12px; margin-top:10px; font-size:12px; color:#922b21;">
+        ⚠️ <b>{{ data.stale_days }}일 지난 데이터</b> (기준일 {{ data.as_of }}) — 점검 결과가 최신이 아닙니다. 투자 판단에 사용하지 마세요.
+    </div>
+    {% endif %}
+
+    {# ── 함정 점검 결과 패널 ─────────────────────────────── #}
+    <div style="border:2px solid {{ grade_bg[data.top_grade] if data.top_grade else '#9e9e9e' }}; border-radius:10px; padding:14px; margin-top:12px; background:#fff;">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap;">
+            <div style="font-size:14px; font-weight:bold;">함정 점검 결과</div>
+            <div style="font-size:12px; color:#555;">
+                경고 <b style="color:{{ grade_bg[data.top_grade] if data.top_grade else '#333' }}; font-size:15px;">{{ data.n_traps }}</b> / 5
+                {% if data.top_grade %}· 최상위 등급 <span style="background:{{ grade_bg[data.top_grade] }}; color:#fff; border-radius:4px; padding:0 6px; font-size:11px;">{{ data.top_grade }}</span>{% else %}· 켜진 함정 없음{% endif %}
+            </div>
+        </div>
+        <div style="font-size:11px; color:#888; margin:4px 0 8px;">
+            {{ data.market_name }} 기준 · 10년 백테스트(공정 벤치마크 교정) 근거 · 매수 신호가 아니라 회피 점검입니다.
+            등급: A 강한 근거 · B 유의하나 사후검증 필요 · C 방향성/참고
+        </div>
+        <table style="width:100%; border-collapse:collapse; font-size:12px;">
+            <tbody>
+            {% for t in data.traps %}
+            <tr style="border-top:1px solid #eee; {{ 'background:#fff8f6;' if t.hit else '' }}">
+                <td style="padding:7px 6px; white-space:nowrap; vertical-align:top; font-weight:bold;">{{ t.num }} {{ t.name }}</td>
+                <td style="padding:7px 6px; text-align:center; vertical-align:top; font-size:15px; color:{{ grade_bg[t.grade] if t.hit else '#2e7d32' }};">{{ '⚠' if t.hit else '✓' }}</td>
+                <td style="padding:7px 6px; vertical-align:top;">
+                    <div style="color:#333;">{{ t.evidence }}</div>
+                    <div style="color:#777; margin-top:2px;">근거: {{ t.basis }}</div>
+                    {% if t.hit %}<div style="color:#5c4400; margin-top:2px;">→ {{ t.advice }}</div>{% endif %}
+                </td>
+                <td style="padding:7px 6px; text-align:center; vertical-align:top;">
+                    <span style="background:{{ grade_bg[t.grade] }}; color:#fff; border-radius:4px; padding:0 6px; font-size:11px;">{{ t.grade }}</span>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
     </div>
 
     <div style="border:1px solid #e0e0e0; border-radius:10px; padding:14px; margin-top:12px; background:#fff;">
@@ -44,17 +85,6 @@
             {% endif %}
         </div>
         <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:4px;">
-            {% if data.head.strength is not none and data.head.strength > 0 and data.head.stype == "지속" %}
-            <span style="background:#e6f4ea; color:#137333; border-radius:4px; padding:1px 6px; font-size:11px;"
-                  title="3개월 연속 외인 순매수 — 백테스트에서 스파이크형보다 일관 우위">지속형</span>
-            {% elif data.head.strength is not none and data.head.strength > 0 and data.head.stype == "스파이크" %}
-            <span style="background:#fce8e6; color:#c5221f; border-radius:4px; padding:1px 6px; font-size:11px;"
-                  title="이번 달만 순매수, 직전 2개월 순매도 — 백테스트에서 열위">스파이크형</span>
-            {% endif %}
-            {% if data.head.indiv_crowd %}
-            <span style="background:#5f6368; color:#fff; border-radius:4px; padding:1px 6px; font-size:11px;"
-                  title="백테스트 H3: 과거 10년 코스피에서 1~3개월 유의한 저성과 (t=-2.4~-3.7){% if data.market == 'KOSDAQ' %} · 사건 국면에서는 6개월 -9.7%p (36사건, t=-3.2, 상위3 제거 시 -13.4%p){% endif %}">⚠ 개인 몰림 {{ data.head.indiv_crowd_rank }}위</span>
-            {% endif %}
             {% if data.head.cowalk and data.head.cowalk_r is not none %}
             <span style="background:#f0f0f5; color:#555; border-radius:4px; padding:1px 6px; font-size:11px;"
                   title="이 종목의 주간 외인 수급과 주가의 1년 동행 상관 r={{ '%.2f'|format(data.head.cowalk_r) }} — 과거 기술 통계이며 예측 지표 아님 (시장 내 3분위: 상/중/하)">수급동행 {{ data.head.cowalk }} · r={{ "%.2f"|format(data.head.cowalk_r) }} ⓘ</span>
@@ -64,12 +94,6 @@
             {% endif %}
             {% if data.head.flag_offmkt %}
             <span style="background:#f0b429; color:#5c4400; border-radius:4px; padding:1px 6px; font-size:11px;">⚠ 장외 지분변동 {{ "%+.1f"|format(data.head.offmkt) }}%p</span>
-            {% endif %}
-            {% if data.head.inst_buy %}
-            <span style="background:#e8f0fe; color:#1a56b0; border-radius:4px; padding:1px 6px; font-size:11px;">기관 동반</span>
-            {% endif %}
-            {% if data.head.indiv_sell %}
-            <span style="background:#f0f0f5; color:#555; border-radius:4px; padding:1px 6px; font-size:11px;">개인 순매도</span>
             {% endif %}
             <a href="{{ data.naver_url }}" target="_blank" rel="noopener"
                style="margin-left:auto; background:#03c75a; color:#fff; border-radius:4px; padding:2px 10px; font-size:12px; text-decoration:none;">네이버 차트 ↗</a>

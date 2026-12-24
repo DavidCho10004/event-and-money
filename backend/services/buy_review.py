@@ -1,16 +1,26 @@
 """
-매수 검토 스크리너 — 외국인 지분율 변화폭(상대 기간) 기준 카드 리스트
+매수 전 함정 점검 (수급) — 사용자가 사려는 종목을 입력하면 함정 5가지를 점검
+
+배경: 10년 백테스트(/backtest)에서 외인 변화폭·삼박자·강도·가속 등 '매수 신호'는
+      전부 기각됐고, 공정 벤치마크 기준으로 살아남은 신호는 모두 **회피형**이다.
+      그래서 이 모듈은 매수 후보를 순위 매기지 않는다. 종목을 받아 함정 여부만 알려준다.
 
 데이터: data/processed/buy_review_{MARKET}.csv + buy_review_meta.json
        (수급/pipeline/analyze.py 산출물, 주간 갱신)
-- 기간 토글: 6m/3m/1m/1w (기본 DEFAULT_PERIOD). 변화폭·순위·필터·플래그가 기간 기준.
-- 1w는 일별 지분율 스냅샷이 쌓이면 자동 활성화 (meta의 available)
-- 필터 칩·기간은 URL 쿼리로 상태 유지
 
-의존성: 표준 라이브러리만 (기존 screener.py 패턴).
+함정 5종 (공정 벤치마크 교정 후 등급):
+  ① 코스닥 6개월 상승 추격 (F2)        — 6개월 주가등락 시장 내 상위 20%      KOSDAQ A / KOSPI C
+  ② 직전 1개월 외인 수급 급증 후 반전   — 1개월 외인 강도순위 ≤ 30             KOSDAQ A / KOSPI C
+  ③ 개인 쏠림 (H3)                      — 개인몰림 플래그 3m 또는 1m           KOSPI B / KOSDAQ C
+  ④ 낙폭 구간 (C2)                      — 6개월 주가등락 ≤ −20%                C
+  ⑤ 시초가 갭 추격 (A)                  — 1주 외인 변화폭 순위 ≤ 30             C
+
+의존성: 표준 라이브러리만.
 """
 import csv
 import json
+import re
+from bisect import bisect_right
 from datetime import date
 from pathlib import Path
 
@@ -28,22 +38,25 @@ def staleness(as_of: str | None):
         return None, False
     return days, days > STALE_WARN_DAYS
 
+
 ROOT = Path(__file__).resolve().parent.parent.parent
 PROCESSED_DIR = ROOT / "data" / "processed"
 
 MARKET_NAME = {"KOSPI": "코스피", "KOSDAQ": "코스닥"}
 PERIOD_NAME = {"6m": "6개월", "3m": "3개월", "1m": "1개월", "1w": "1주일"}
-DEFAULT_PERIOD = "3m"
-SORT_NAME = {"delta": "변화폭순", "amount": "금액순", "accel": "가속순", "strength": "강도순"}
-ACCEL_DENOM_MIN = 0.5  # 가속순: |기간 변화폭|이 이 값(%p) 미만이면 분모 불안정 → 제외
-DEFAULT_SORT = "delta"
-RANK_BADGE_CUT = 100     # 순위 배지 표시 컷 (100위 이내만)
-LIST_LIMIT = 100      # 카드 리스트 표시 상한
-PBR_MAX_DEFAULT = 2.0  # 'PBR 상한' 칩을 켰을 때의 상한값
-MIN_NETBUY_EOK = 100   # '순매수 100억↑' 칩: 외인 순매수 절대값 하한 (억원)
+DEFAULT_PERIOD = "3m"       # 상세 화면 상단 수치(변화폭·순매수)의 기준 기간
+LIST_LIMIT = 100            # 하단 '경고 플래그 켜진 종목' 표 상한
+MIN_NETBUY_EOK = 100        # minamt 필터: 외인 순매수 절대값 하한 (억원, DEFAULT_PERIOD 기준)
+
+# ── 함정 판정 기준값 ────────────────────────────────────────────────
+TOP_PCT_CUT = 80.0          # ① 6개월 주가등락 백분위(0~100) ≥ 80 → 시장 내 상위 20%
+STRENGTH_RANK_CUT = 30      # ② 1개월 외인 강도순위 ≤ 30
+DRAWDOWN_CUT = -20.0        # ④ 6개월 주가등락 ≤ −20%
+RANK_1W_CUT = 30            # ⑤ 1주 외인 변화폭 순위 ≤ 30
+
+GRADE_ORDER = {"A": 0, "B": 1, "C": 2}   # 정렬용: A가 가장 강한 근거
 
 # 우선주 종목명 패턴: ...우 / ...우B / ...우C / ...N우B (한화3우B 등)
-import re
 _PREF_RE = re.compile(r"(우|[0-9]우[BC]?|우[BC])$")
 
 
@@ -69,163 +82,320 @@ def _num(v):
         return None
 
 
+def _int(v):
+    n = _num(v)
+    return int(n) if n is not None else None
+
+
 def _flag(v):
     return str(v).strip().lower() == "true"
 
 
 def naver_chart_url(code: str) -> str:
-    """네이버 금융 종목 페이지 링크 (카드의 '네이버 차트 ↗' 버튼용)."""
+    """네이버 금융 종목 페이지 링크 (상세의 '네이버 차트 ↗' 버튼용)."""
     return f"https://finance.naver.com/item/main.naver?code={code}"
 
 
-def _load(market: str, p: str):
+def _load(market: str, p: str = DEFAULT_PERIOD):
+    """시장 CSV 한 개를 행 dict 리스트로 적재.
+
+    p 기준 필드(delta, netbuy_* 등)는 상세 화면 상단 수치용.
+    함정 점검용 5개 필드(price_chg_6m, strength_rank_1m, rank_1w,
+    indiv_crowd_3m, indiv_crowd_1m)는 p와 무관하게 항상 적재한다.
+    """
     path = PROCESSED_DIR / f"buy_review_{market}.csv"
     if not path.exists():
         return None
     rows = []
     with open(path, encoding="utf-8-sig") as f:
         for r in csv.DictReader(f):
-            rank = r.get(f"순위_{p}")
+            code = str(r["코드"]).zfill(6)
             rows.append({
-                "code": str(r["코드"]).zfill(6),
-                "naver_url": naver_chart_url(str(r["코드"]).zfill(6)),
+                "code": code,
+                "naver_url": naver_chart_url(code),
                 "name": r["회사명"],
+                "market": market,
+                "market_name": MARKET_NAME[market],
+                # ── p 기준 (상세 상단 수치) ──
                 "frgn_base": _num(r.get(f"지분율기준_{p}")),
-                "frgn_now": _num(r["외인지분율_최근"]),
+                "frgn_now": _num(r.get("외인지분율_최근")),
                 "delta": _num(r.get(f"변화폭_{p}")),
-                "delta_1w": _num(r.get("변화폭_1w")),
-                "rank": int(float(rank)) if rank not in (None, "") else None,
+                "rank": _int(r.get(f"순위_{p}")),
                 "netbuy_frgn": _num(r.get(f"순매수억_외국인_{p}")),
                 "netbuy_inst": _num(r.get(f"순매수억_기관_{p}")),
                 "netbuy_indiv": _num(r.get(f"순매수억_개인_{p}")),
-                "pbr": _num(r["PBR_최근"]),
+                "pbr": _num(r.get("PBR_최근")),
                 "price_chg": _num(r.get(f"주가등락pct_{p}")),
-                "strength": _num(r.get(f"강도pct_{p}")),
-                "strength_rank": int(float(r[f"강도순위_{p}"])) if r.get(f"강도순위_{p}") not in (None, "") else None,
-                "stype": r.get("강도유형") or "",
-                "indiv_crowd": _flag(r.get(f"플래그_개인몰림_{p}")),
-                "indiv_crowd_rank": int(float(r[f"개인강도순위_{p}"])) if r.get(f"개인강도순위_{p}") not in (None, "") else None,
                 "shares_chg": _num(r.get(f"주식수변동pct_{p}")),
                 "offmkt": _num(r.get(f"장외변동pct_{p}")),
                 "flag_shares": _flag(r.get(f"플래그_주식수변동_{p}")),
                 "flag_offmkt": _flag(r.get(f"플래그_장외변동_{p}")),
-                "inst_buy": _flag(r.get(f"플래그_기관동반_{p}")),
-                "indiv_sell": _flag(r.get(f"플래그_개인순매도_{p}")),
                 "cowalk": (r.get("수급동행") or "").strip(),
                 "cowalk_r": _num(r.get("수급동행r")),
+                # ── 함정 점검용 (항상 적재) ──
+                "price_chg_6m": _num(r.get("주가등락pct_6m")),
+                "strength_rank_1m": _int(r.get("강도순위_1m")),
+                "rank_1w": _int(r.get("순위_1w")),
+                "indiv_crowd_3m": _flag(r.get("플래그_개인몰림_3m")),
+                "indiv_crowd_1m": _flag(r.get("플래그_개인몰림_1m")),
+                "indiv_crowd_rank_3m": _int(r.get("개인강도순위_3m")),
+                "indiv_crowd_rank_1m": _int(r.get("개인강도순위_1m")),
             })
     return rows
 
 
-def get_buy_review(market: str = "KOSPI", p: str = DEFAULT_PERIOD,
-                   sort: str = DEFAULT_SORT,
-                   f3: bool = False, f5: bool = False,
-                   pbr: bool = False, inst: bool = False, indiv: bool = False,
-                   tri: bool = False, nopref: bool = False, minamt: bool = False) -> dict:
+def pct_ranks_6m(rows: list[dict]) -> dict[str, float | None]:
+    """같은 시장 행 전체의 price_chg_6m 백분위(0~100)를 코드별로 계산.
+
+    백분위 = (값이 자기 이하인 행 수 / 유효 행 수) × 100.
+    값이 없는 행은 None (→ ① 판정 불가).
+    """
+    vals = sorted(x["price_chg_6m"] for x in rows if x["price_chg_6m"] is not None)
+    n = len(vals)
+    out = {}
+    for x in rows:
+        v = x["price_chg_6m"]
+        if v is None or n == 0:
+            out[x["code"]] = None
+        else:
+            out[x["code"]] = round(100.0 * bisect_right(vals, v) / n, 2)
+    return out
+
+
+# ── 함정 5종 정의 (등급·근거 문구는 공정 벤치마크 교정 결과 그대로) ─────────
+TRAP_DEFS = [
+    {
+        "num": "①", "key": "f2_kosdaq_chase", "name": "코스닥 6개월 상승 추격 (F2)",
+        "rule": "6개월 주가등락이 시장 내 상위 20%",
+        "grade": {"KOSDAQ": "A", "KOSPI": "C"},
+        "basis": {
+            "KOSDAQ": "10년 월별, 6개월 보유 시 시장지수 대비 −11.2%p (t=−6.4)",
+            "KOSPI": "코스피는 방향성 수준 — 시장 대비 |t|<1.5 (유의하지 않음)",
+        },
+        "advice": "6개월 급등 코스닥주는 추격 매수를 피하고, 사려면 되돌림을 기다린다",
+    },
+    {
+        "num": "②", "key": "frgn_spike_1m", "name": "직전 1개월 외인 수급 급증 후 반전",
+        "rule": f"1개월 외인 강도순위 ≤ {STRENGTH_RANK_CUT}",
+        "grade": {"KOSDAQ": "A", "KOSPI": "C"},
+        "basis": {
+            "KOSDAQ": "외인 강도 상위 30 코스닥 종목은 다음 1개월 시장 대비 −2.4%p (t=−3.6); 매집 미반응군 −2.8 (t=−3.6)",
+            "KOSPI": "코스피는 유의하지 않음",
+        },
+        "advice": "'외인이 많이 샀다'는 이유만으로 사지 않는다 — 다음 달 되돌림 확률이 높다",
+    },
+    {
+        "num": "③", "key": "indiv_crowd_h3", "name": "개인 쏠림 (H3)",
+        "rule": "개인 몰림 플래그 3개월 또는 1개월 참",
+        "grade": {"KOSPI": "B", "KOSDAQ": "C"},
+        "basis": {
+            "KOSPI": "코스피 3개월 시장 대비 −3.8%p (t=−2.8); 사후검증 필요",
+            "KOSDAQ": "코스닥은 시장 대비 유의하지 않음",
+        },
+        "advice": "개인 순매수가 몰린 종목은 수개월 저성과 경향 — 군중과 같은 방향 진입을 재고한다",
+    },
+    {
+        "num": "④", "key": "drawdown_c2", "name": "낙폭 구간 (C2)",
+        "rule": f"6개월 주가등락 ≤ {DRAWDOWN_CUT:+.0f}%",
+        "grade": {"KOSPI": "C", "KOSDAQ": "C"},
+        "basis": {
+            "KOSPI": "수급이 좋아도 52주 고점 대비 −20% 초과 낙폭군은 강건성 전 항목 음수(참고 지침, 표본 희박)",
+            "KOSDAQ": "수급이 좋아도 52주 고점 대비 −20% 초과 낙폭군은 강건성 전 항목 음수(참고 지침, 표본 희박)",
+        },
+        "advice": "'싸졌다'를 매수 근거로 삼지 않는다 — 수급이 좋아 보여도 낙폭군은 열위였다",
+    },
+    {
+        "num": "⑤", "key": "gap_chase_a", "name": "시초가 갭 추격 (A)",
+        "rule": f"최근 1주 외인 변화폭 순위 ≤ {RANK_1W_CUT}",
+        "grade": {"KOSPI": "C", "KOSDAQ": "C"},
+        "basis": {
+            "KOSPI": "외인 순매수 상위 공개 후 다음날 시가 진입은 시가→종가 유의 음수(t=−2.7~−3.1, 13개월) — 다음날 시가 추격 금지",
+            "KOSDAQ": "외인 순매수 상위 공개 후 다음날 시가 진입은 시가→종가 유의 음수(t=−2.7~−3.1, 13개월) — 다음날 시가 추격 금지",
+        },
+        "advice": "수급 상위 공개 다음날 시가 진입 금지 — 사더라도 장중 되돌림 이후로 미룬다",
+    },
+]
+
+
+def checks_legend() -> list[dict]:
+    """범례용 5종 설명 (템플릿·API 공용)."""
+    return [{k: d[k] for k in ("num", "key", "name", "rule", "grade", "basis", "advice")}
+            for d in TRAP_DEFS]
+
+
+def trap_checks(row: dict, market: str, pct_rank_6m: float | None) -> list[dict]:
+    """한 종목에 대해 함정 5종을 판정.
+
+    Args:
+        row: _load()가 만든 행 dict (price_chg_6m, strength_rank_1m, rank_1w,
+             indiv_crowd_3m, indiv_crowd_1m 사용). 결측(None)은 비히트로 처리.
+        market: 'KOSPI' | 'KOSDAQ' (등급·근거 문구 선택)
+        pct_rank_6m: 같은 시장 내 price_chg_6m 백분위(0~100). None이면 ① 판정 불가.
+
+    Returns:
+        5개 dict [{key, num, name, hit, grade, evidence, basis, advice}]
+    """
     market = market if market in MARKET_NAME else "KOSPI"
-    if sort not in SORT_NAME:
-        sort = DEFAULT_SORT
+    mname = MARKET_NAME[market]
+    pc6 = row.get("price_chg_6m")
+    sr1m = row.get("strength_rank_1m")
+    r1w = row.get("rank_1w")
+    ic3 = bool(row.get("indiv_crowd_3m"))
+    ic1 = bool(row.get("indiv_crowd_1m"))
+
+    # ① 6개월 상승 추격: 시장 내 백분위 ≥ 80
+    hit1 = pct_rank_6m is not None and pct_rank_6m >= TOP_PCT_CUT
+    if pc6 is None or pct_rank_6m is None:
+        ev1 = "6개월 주가등락 데이터 없음"
+    else:
+        ev1 = f"6개월 주가 {pc6:+.1f}% ({mname} 내 상위 {max(100 - pct_rank_6m, 0):.0f}%)"
+
+    # ② 1개월 외인 강도순위 ≤ 30
+    hit2 = sr1m is not None and sr1m <= STRENGTH_RANK_CUT
+    ev2 = f"1개월 외인 강도 {sr1m}위" if sr1m is not None else "1개월 외인 강도순위 없음"
+
+    # ③ 개인 몰림 플래그
+    hit3 = ic3 or ic1
+    parts = []
+    if ic3:
+        rk = row.get("indiv_crowd_rank_3m")
+        parts.append(f"3개월 개인몰림{f' {rk}위' if rk is not None else ''}")
+    if ic1:
+        rk = row.get("indiv_crowd_rank_1m")
+        parts.append(f"1개월 개인몰림{f' {rk}위' if rk is not None else ''}")
+    ev3 = " · ".join(parts) if parts else "개인 몰림 플래그 없음 (3m·1m)"
+
+    # ④ 6개월 낙폭 ≤ −20%
+    hit4 = pc6 is not None and pc6 <= DRAWDOWN_CUT
+    ev4 = f"6개월 주가 {pc6:+.1f}%" if pc6 is not None else "6개월 주가등락 데이터 없음"
+
+    # ⑤ 1주 외인 변화폭 순위 ≤ 30
+    hit5 = r1w is not None and r1w <= RANK_1W_CUT
+    ev5 = f"1주 외인 변화폭 {r1w}위" if r1w is not None else "1주 외인 변화폭 순위 없음"
+
+    hits = [hit1, hit2, hit3, hit4, hit5]
+    evs = [ev1, ev2, ev3, ev4, ev5]
+    out = []
+    for d, hit, ev in zip(TRAP_DEFS, hits, evs):
+        out.append({
+            "key": d["key"], "num": d["num"], "name": d["name"],
+            "hit": bool(hit), "grade": d["grade"][market],
+            "evidence": ev, "basis": d["basis"][market], "advice": d["advice"],
+        })
+    return out
+
+
+def _top_grade(traps: list[dict]) -> str | None:
+    """hit 된 항목 중 최상위 등급 (A > B > C). hit 없으면 None."""
+    grades = [t["grade"] for t in traps if t["hit"]]
+    return min(grades, key=lambda g: GRADE_ORDER[g]) if grades else None
+
+
+def _attach_traps(rows: list[dict], market: str) -> None:
+    """같은 시장 행 전체에 traps / n_traps / top_grade 를 부여 (in-place)."""
+    pr = pct_ranks_6m(rows)
+    for x in rows:
+        x["pct_rank_6m"] = pr.get(x["code"])
+        x["traps"] = trap_checks(x, market, x["pct_rank_6m"])
+        x["n_traps"] = sum(1 for t in x["traps"] if t["hit"])
+        x["top_grade"] = _top_grade(x["traps"])
+
+
+def _sort_key(x: dict):
+    """기본 정렬: 경고 수 내림차순 → 등급 A>B>C → 종목명."""
+    return (-x["n_traps"], GRADE_ORDER.get(x["top_grade"], 9), x["name"])
+
+
+def _search(q: str, rows_by_market: dict[str, list[dict]]) -> list[dict]:
+    """검색어로 양 시장 탐색. 숫자면 코드 앞자리 일치, 아니면 회사명 부분일치."""
+    q = (q or "").strip()
+    if not q:
+        return []
+    out = []
+    for m in MARKET_NAME:
+        for x in rows_by_market.get(m) or []:
+            if q.isdigit():
+                ok = x["code"].startswith(q.zfill(6) if len(q) >= 6 else q)
+            else:
+                ok = q.lower() in x["name"].lower()
+            if ok:
+                out.append(x)
+    out.sort(key=_sort_key)
+    return out
+
+
+def get_buy_review(market: str = "KOSPI", q: str | None = None,
+                   nopref: bool = False, minamt: bool = False, **ignored) -> dict:
+    """함정 점검 화면 데이터.
+
+    - 매수 후보 게이트(delta>0)·정렬(delta/amount/accel/strength)·
+      필터(f3/f5/tri/inst/indiv/pbr)는 제거됐다. 옛 쿼리가 들어와도 **ignored 로 무시.
+    - rows: 경고 플래그가 1개 이상 켜진 종목 (참고 표, 최대 LIST_LIMIT)
+    - q 가 있으면 matches(양 시장 검색 결과)를 함께 반환
+    """
+    market = market if market in MARKET_NAME else "KOSPI"
+    p = DEFAULT_PERIOD
 
     meta_path = PROCESSED_DIR / "buy_review_meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
     mmeta = meta.get(market, {})
-    periods = {
-        key: {"name": PERIOD_NAME[key],
-              "available": mmeta.get("periods", {}).get(key, {}).get("available", False),
-              "base_date": mmeta.get("periods", {}).get(key, {}).get("기준일")}
-        for key in PERIOD_NAME
-    }
-    if p not in PERIOD_NAME or not periods.get(p, {}).get("available"):
-        p = DEFAULT_PERIOD
-
-    filters = {"f3": f3, "f5": f5, "pbr": pbr, "inst": inst, "indiv": indiv, "tri": tri,
-               "nopref": nopref, "minamt": minamt}
-    base = {"market": market, "market_name": MARKET_NAME[market],
-            "p": p, "p_name": PERIOD_NAME[p], "periods": periods,
-            "base_date": periods[p]["base_date"],
-            "sort": sort, "sort_name": SORT_NAME[sort],
-            "sorts": SORT_NAME, "filters": filters,
-            "pbr_max": PBR_MAX_DEFAULT, "min_netbuy": MIN_NETBUY_EOK,
-            "rank_cut": RANK_BADGE_CUT}
-
     as_of = mmeta.get("기준일")
     stale_days, is_stale = staleness(as_of)
-    base = {**base, "as_of": as_of, "stale_days": stale_days,
+
+    base = {"market": market, "market_name": MARKET_NAME[market],
+            "p": p, "p_name": PERIOD_NAME[p],
+            "filters": {"nopref": nopref, "minamt": minamt},
+            "min_netbuy": MIN_NETBUY_EOK,
+            "q": (q or "").strip(), "matches": [],
+            "checks_legend": checks_legend(),
+            "as_of": as_of, "stale_days": stale_days,
             "is_stale": is_stale, "stale_warn_days": STALE_WARN_DAYS}
 
-    rows = _load(market, p)
+    rows_by_market = {}
+    for m in MARKET_NAME:
+        rs = _load(m, p)
+        if rs is not None:
+            _attach_traps(rs, m)
+        rows_by_market[m] = rs
+
+    rows = rows_by_market[market]
     if rows is None:
         return {**base, "total": 0, "matched": 0, "shown": 0,
                 "rows": [], "is_empty": True}
 
+    if base["q"]:
+        base["matches"] = _search(base["q"], rows_by_market)
+
     total = len(rows)
-    rows = [x for x in rows if x["delta"] is not None]
-    # '매수 후보' 스크리너이므로 외인 지분율이 증가한(delta>0) 종목만 후보로 둔다.
-    # 외인이 순매도(delta<=0)한 종목이 매수 후보 리스트에 섞여 오도되던 버그 수정.
-    rows = [x for x in rows if x["delta"] > 0]
     if nopref:   # 우선주 제외 (종목명 패턴 + 종목코드 끝자리)
         rows = [x for x in rows if not _is_preferred(x["name"], x["code"])]
-    if minamt:   # 외인 순매수 절대값 하한
+    if minamt:   # 외인 순매수 절대값 하한 (DEFAULT_PERIOD 기준)
         rows = [x for x in rows if x["netbuy_frgn"] is not None
                 and abs(x["netbuy_frgn"]) >= MIN_NETBUY_EOK]
 
-    # 필터 적용 (+5%p가 켜지면 +3%p보다 우선) — 선택 기간의 변화폭 기준
-    if f5:
-        rows = [x for x in rows if x["delta"] >= 5.0]
-    elif f3:
-        rows = [x for x in rows if x["delta"] >= 3.0]
-    if pbr:
-        rows = [x for x in rows if x["pbr"] is not None and 0 < x["pbr"] <= PBR_MAX_DEFAULT]
-    if inst:
-        rows = [x for x in rows if x["inst_buy"]]
-    if indiv:
-        rows = [x for x in rows if x["indiv_sell"]]
-    if tri:  # 삼박자: 외인 순매수 + AND 기관 순매수 + AND 개인 순매도 (핵심 투자 로직 원형)
-        rows = [x for x in rows if
-                (x["netbuy_frgn"] or 0) > 0 and (x["netbuy_inst"] or 0) > 0
-                and (x["netbuy_indiv"] or 0) < 0]
+    flagged = [x for x in rows if x["n_traps"] > 0]
+    flagged.sort(key=_sort_key)
+    shown = flagged[:LIST_LIMIT]
 
-    for x in rows:
-        x["warn"] = x["flag_shares"] or x["flag_offmkt"]
-    matched = len(rows)
-    # 플래그 종목은 순위 유지 + 경고색 카드로 시각 구분
-    if sort == "amount":
-        rows.sort(key=lambda x: -(x["netbuy_frgn"] if x["netbuy_frgn"] is not None else float("-inf")))
-    elif sort == "strength":
-        rows.sort(key=lambda x: -(x["strength"] if x["strength"] is not None else float("-inf")))
-    elif sort == "accel":
-        # 최근 1주일 매수 변화폭 ÷ 기간 매수 변화폭 — 최근에 매수가 몰린 종목 우선.
-        # 분모(delta)는 위에서 delta>0으로 이미 걸러져 항상 양수.
-        # 부호 가드 없이 abs()를 쓰던 기존 로직은 '매도 가속' 종목(delta<0,
-        # delta_1w<0)이 accel>0으로 매수 스크리너 상단에 오르던 버그가 있었음.
-        rows = [x for x in rows if x["delta_1w"] is not None
-                and x["delta"] >= ACCEL_DENOM_MIN]
-        for x in rows:
-            x["accel"] = round(x["delta_1w"] / x["delta"], 2)
-        matched = len(rows)
-        rows.sort(key=lambda x: -x["accel"])
-    else:
-        rows.sort(key=lambda x: -x["delta"])
-    shown = rows[:LIST_LIMIT]
-
-    return {**base, "total": total,
-            "matched": matched, "shown": len(shown), "rows": shown, "is_empty": False}
+    return {**base, "total": total, "matched": len(flagged),
+            "shown": len(shown), "rows": shown, "is_empty": False}
 
 
 def get_stock_detail(code: str, p: str = DEFAULT_PERIOD) -> dict:
-    """종목 상세 (뼈대) — 스크리너 행 + detail 샤드 1개 로드.
+    """종목 상세 — 함정 점검 결과 + 스크리너 행 + detail 샤드 1개 로드.
 
     detail 샤드: data/processed/detail/detail_{코드 앞2자리}.csv
-    차트용 시계열(rows)은 다음 단계에서 사용 — 지금은 로드·범위 확인까지.
     """
     code = str(code).zfill(6)
+    p = p if p in PERIOD_NAME else DEFAULT_PERIOD
 
-    # 스크리너 행에서 상단 정보 (양 시장에서 탐색)
+    # 스크리너 행에서 상단 정보 (양 시장에서 탐색) — 함정 판정은 해당 시장 기준
     head, market = None, None
     for m in MARKET_NAME:
         rows = _load(m, p) or []
         found = next((x for x in rows if x["code"] == code), None)
         if found:
+            _attach_traps(rows, m)
             head, market = found, m
             break
 
@@ -247,18 +417,21 @@ def get_stock_detail(code: str, p: str = DEFAULT_PERIOD) -> dict:
                 })
 
     # 주 단위 순매수 합산 (ISO 주 — 라벨은 그 주의 마지막 거래일)
-    weekly = []
     bucket = {}
     for row in series:
-        y, w, _ = __import__("datetime").date.fromisoformat(row["date"]).isocalendar()
-        key = (y, w)
-        b = bucket.setdefault(key, {"label": row["date"], "frgn": 0.0, "inst": 0.0, "indiv": 0.0})
+        y, w, _ = date.fromisoformat(row["date"]).isocalendar()
+        b = bucket.setdefault((y, w), {"label": row["date"], "frgn": 0.0, "inst": 0.0, "indiv": 0.0})
         b["label"] = row["date"]  # 정렬된 시계열이므로 마지막 날짜가 주말 거래일
-        for k, col in (("frgn", "frgn"), ("inst", "inst"), ("indiv", "indiv")):
-            v = row[col]
+        for k in ("frgn", "inst", "indiv"):
+            v = row[k]
             if v is not None:
                 b[k] = round(b[k] + v, 1)
     weekly = [bucket[k] for k in sorted(bucket)]
+
+    meta_path = PROCESSED_DIR / "buy_review_meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+    as_of = meta.get(market or "KOSPI", {}).get("기준일")
+    stale_days, is_stale = staleness(as_of)
 
     return {
         "code": code,
@@ -266,10 +439,15 @@ def get_stock_detail(code: str, p: str = DEFAULT_PERIOD) -> dict:
         "weekly": weekly,
         "market": market,
         "market_name": MARKET_NAME.get(market, ""),
-        "p": p if p in PERIOD_NAME else DEFAULT_PERIOD,
-        "p_name": PERIOD_NAME.get(p, PERIOD_NAME[DEFAULT_PERIOD]),
+        "p": p,
+        "p_name": PERIOD_NAME[p],
         "head": head,
+        "traps": head["traps"] if head else [],
+        "n_traps": head["n_traps"] if head else 0,
+        "top_grade": head["top_grade"] if head else None,
         "naver_url": naver_chart_url(code),
+        "as_of": as_of, "stale_days": stale_days, "is_stale": is_stale,
+        "stale_warn_days": STALE_WARN_DAYS,
         "series_count": len(series),
         "series_from": series[0]["date"] if series else None,
         "series_to": series[-1]["date"] if series else None,

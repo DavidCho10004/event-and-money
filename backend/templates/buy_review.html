@@ -1,28 +1,45 @@
 {% extends "base.html" %}
-{% block title %}매수 검토 — Event & Money{% endblock %}
-{% block og_title %}매수 검토 스크리너{% endblock %}
-{% block og_description %}외국인 지분율 변화폭 기준 매수 후보 스크리닝{% endblock %}
+{% block title %}매수 전 함정 점검 (수급) — Event & Money{% endblock %}
+{% block og_title %}매수 전 함정 점검 (수급){% endblock %}
+{% block og_description %}사려는 종목을 입력하면 10년 백테스트에서 확인된 함정 5가지를 점검합니다{% endblock %}
 
 {% block content %}
-<h1>매수 검토</h1>
-<p style="color:#666; font-size:13px; margin-bottom:6px;">
-    선택한 기간의 <b>외국인 지분율 변화폭</b> 상위 종목입니다.
-    <a href="/backtest" style="color:#1a56b0;">10년 백테스트 결과: 매수 신호 없음 · 유일한 견고 신호는 개인 쏠림 회피 →</a>
+{# 등급 배지 색상: A=진빨강(강한 근거) / B=주황 / C=회색(방향성·참고) #}
+{% set grade_bg = {"A": "#c62828", "B": "#ef6c00", "C": "#757575"} %}
+
+<h1>매수 전 함정 점검 (수급)</h1>
+<p style="color:#555; font-size:13px; margin-bottom:6px;">
+    사려는 종목을 입력하면 10년 백테스트에서 확인된 함정 5가지를 점검합니다.
+    <b>이 화면은 매수할 종목을 추천하지 않습니다.</b>
+    <a href="/backtest" style="color:#1a56b0;">백테스트 결론: 매수 신호 0 · 공정 벤치마크 기준 생존 신호는 전부 회피형 →</a>
 </p>
 
 {% if data.is_stale %}
 <div style="background:#fdecea; border:1px solid #f5b7b1; border-radius:6px;
             padding:10px 14px; margin:10px 0; font-size:13px; color:#922b21;">
     ⚠️ <b>{{ data.stale_days }}일 지난 데이터입니다</b> (기준일 {{ data.as_of }}).
-    수급 데이터는 로컬 PC에서 주기적으로 갱신해야 하며, 현재 표시된 순위는 최신이 아닙니다.
+    수급 데이터는 로컬 PC에서 주기적으로 갱신해야 하며, 현재 표시된 점검 결과는 최신이 아닙니다.
     투자 판단에 사용하지 마세요.
 </div>
 {% endif %}
 
 <p style="font-size:11px; color:#999; margin-bottom:6px;">
     ※ 본 화면은 정보 제공 목적의 데이터 분석이며 <b>투자 추천·매수 신호가 아닙니다.</b>
-    표시된 종목·순위는 과거 수급 통계일 뿐이며, 매매 판단과 그 결과의 책임은 이용자 본인에게 있습니다.
+    점검 결과는 과거 수급 통계일 뿐이며, 매매 판단과 그 결과의 책임은 이용자 본인에게 있습니다.
 </p>
+
+{# ── 검색 폼 ───────────────────────────────────────────── #}
+<form method="get" action="/buy-review" style="display:flex; gap:6px; margin:12px 0 6px; max-width:640px;">
+    <input type="hidden" name="market" value="{{ data.market }}">
+    {% if data.filters.nopref %}<input type="hidden" name="nopref" value="1">{% endif %}
+    <input type="text" name="q" value="{{ data.q }}" placeholder="종목코드 또는 회사명"
+           style="flex:1; border:1px solid #ccc; border-radius:6px; padding:8px 10px; font-size:14px;">
+    <button type="submit"
+            style="background:#1a1a2e; color:#fff; border:0; border-radius:6px; padding:8px 16px; font-size:14px; cursor:pointer;">점검</button>
+</form>
+<div style="font-size:11px; color:#888; margin-bottom:10px;">
+    예: 005930 / 삼성 — 코드 앞자리 또는 회사명 일부로 양 시장을 검색합니다. 1건이면 바로 점검 결과로 이동합니다.
+</div>
 
 {% if data.is_empty %}
 <div style="background:#fff8e1; border:1px solid #ffe082; border-radius:6px;
@@ -31,19 +48,63 @@
 </div>
 {% else %}
 
-{# 필터/기간 상태를 유지한 채 특정 파라미터만 바꾼 URL 생성 #}
-{% macro url(market=None, p=None, sort=None, f3=None, f5=None, pbr=None, inst=None, indiv=None, tri=None, nopref=None, minamt=None) -%}
+{# ── 검색 결과 (복수 매치) ───────────────────────────────── #}
+{% if data.q %}
+<div style="border:1px solid #e0e0e0; border-radius:10px; padding:12px 14px; margin:8px 0 14px; background:#fff; max-width:640px;">
+    <div style="font-size:13px; font-weight:bold; margin-bottom:6px;">
+        "{{ data.q }}" 검색 결과 <span style="color:#888; font-weight:normal;">{{ data.matches|length }}건</span>
+    </div>
+    {% if not data.matches %}
+    <div style="font-size:13px; color:#8a6d3b;">일치하는 종목이 없습니다. (상장폐지·미수집 종목일 수 있음)</div>
+    {% else %}
+    <table style="width:100%; border-collapse:collapse; font-size:13px;">
+        <thead>
+            <tr style="color:#888; font-size:11px; text-align:left;">
+                <th style="padding:4px 6px;">종목</th><th style="padding:4px 6px;">시장</th>
+                <th style="padding:4px 6px; text-align:center;">경고</th>
+                <th style="padding:4px 6px; text-align:center;">①②③④⑤</th><th></th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for r in data.matches[:50] %}
+            <tr style="border-top:1px solid #eee;">
+                <td style="padding:6px;"><a href="/buy-review/{{ r.code }}" style="color:#1a1a2e; text-decoration:none; font-weight:bold;">{{ r.name }}</a>
+                    <span style="color:#999; font-size:11px;">{{ r.code }}</span></td>
+                <td style="padding:6px; color:#666;">{{ r.market_name }}</td>
+                <td style="padding:6px; text-align:center; font-weight:bold; color:{{ grade_bg[r.top_grade] if r.top_grade else '#999' }};">{{ r.n_traps }}</td>
+                <td style="padding:6px; text-align:center; letter-spacing:2px;">
+                    {% for t in r.traps %}<span title="{{ t.num }} {{ t.name }} — {{ t.evidence }}" style="color:{{ grade_bg[t.grade] if t.hit else '#ccc' }};">{{ '⚠' if t.hit else '·' }}</span>{% endfor %}
+                </td>
+                <td style="padding:6px; text-align:right;"><a href="/buy-review/{{ r.code }}" style="font-size:12px; color:#1a56b0;">점검 →</a></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% if data.matches|length > 50 %}<div style="font-size:11px; color:#888; margin-top:4px;">상위 50건만 표시 — 검색어를 더 구체적으로 입력하세요.</div>{% endif %}
+    {% endif %}
+</div>
+{% endif %}
+
+{# ── 함정 5종 범례 ───────────────────────────────────────── #}
+<div style="border:1px solid #e0e0e0; border-radius:10px; padding:12px 14px; margin:8px 0 14px; background:#fafafa; max-width:640px;">
+    <div style="font-size:13px; font-weight:bold; margin-bottom:8px;">점검하는 함정 5가지 <span style="color:#888; font-weight:normal; font-size:11px;">(등급: A 강한 근거 · B 유의하나 사후검증 필요 · C 방향성/참고)</span></div>
+    {% for c in data.checks_legend %}
+    <div style="font-size:12px; padding:6px 0; border-top:1px solid #eee;">
+        <div><b>{{ c.num }} {{ c.name }}</b> <span style="color:#777;">— {{ c.rule }}</span></div>
+        <div style="margin-top:3px; display:flex; flex-wrap:wrap; gap:8px; color:#555;">
+            {% for m in ["KOSPI", "KOSDAQ"] %}
+            <span><span style="background:{{ grade_bg[c.grade[m]] }}; color:#fff; border-radius:4px; padding:0 6px; font-size:11px;">{{ c.grade[m] }}</span>
+                <span style="color:#888;">{{ "코스피" if m == "KOSPI" else "코스닥" }}:</span> {{ c.basis[m] }}</span>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{# ── 시장 토글 · 보조 필터 ───────────────────────────────── #}
+{% macro url(market=None, nopref=None) -%}
 /buy-review?market={{ market if market is not none else data.market
-  }}&p={{ p if p is not none else data.p
-  }}&sort={{ sort if sort is not none else data.sort
-  }}{% if (f3 if f3 is not none else data.filters.f3) %}&f3=1{% endif
-  %}{% if (f5 if f5 is not none else data.filters.f5) %}&f5=1{% endif
-  %}{% if (pbr if pbr is not none else data.filters.pbr) %}&pbr=1{% endif
-  %}{% if (inst if inst is not none else data.filters.inst) %}&inst=1{% endif
-  %}{% if (indiv if indiv is not none else data.filters.indiv) %}&indiv=1{% endif
-  %}{% if (tri if tri is not none else data.filters.tri) %}&tri=1{% endif
-  %}{% if (nopref if nopref is not none else data.filters.nopref) %}&nopref=1{% endif
-  %}{% if (minamt if minamt is not none else data.filters.minamt) %}&minamt=1{% endif %}
+  }}{% if (nopref if nopref is not none else data.filters.nopref) %}&nopref=1{% endif %}
 {%- endmacro %}
 
 <div class="filter-bar" style="margin:10px 0 4px;">
@@ -51,136 +112,46 @@
     <a href="{{ url(market=m) }}" class="{{ 'active' if data.market == m else '' }}">{{ label }}</a>
     {% endfor %}
 </div>
-
-{# 기간 토글 #}
-<div style="display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 4px;">
-    {% set seg_on = "background:#1a1a2e; color:#fff; border:1px solid #1a1a2e;" %}
-    {% set seg_off = "background:#fff; color:#555; border:1px solid #ccc;" %}
-    {% set seg_dis = "background:#f5f5f5; color:#bbb; border:1px solid #e0e0e0; cursor:default;" %}
-    {% set seg = "border-radius:6px; padding:4px 12px; font-size:12px; text-decoration:none;" %}
-    {% for key, info in data.periods.items() %}
-      {% if info.available %}
-      <a href="{{ url(p=key) }}" style="{{ seg }}{{ seg_on if data.p == key else seg_off }}">{{ info.name }}</a>
-      {% else %}
-      <span style="{{ seg }}{{ seg_dis }}" title="일별 데이터 수집 후 제공">{{ info.name }}</span>
-      {% endif %}
-    {% endfor %}
-</div>
-
-{# 정렬 토글 #}
-<div style="display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 4px; align-items:center;">
-    <span style="font-size:11px; color:#888;">정렬</span>
-    {% for key, name in data.sorts.items() %}
-      <a href="{{ url(sort=key) }}"
-         style="border-radius:6px; padding:4px 12px; font-size:12px; text-decoration:none;
-                {{ 'background:#1a1a2e; color:#fff; border:1px solid #1a1a2e;' if data.sort == key
-                   else 'background:#fff; color:#555; border:1px solid #ccc;' }}">{{ name }}</a>
-    {% endfor %}
-</div>
-
-{# 필터 칩 #}
 <div style="display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 10px;">
     {% set chip_on = "background:#e94560; color:#fff; border:1px solid #e94560;" %}
     {% set chip_off = "background:#fff; color:#555; border:1px solid #ccc;" %}
     {% set chip = "border-radius:14px; padding:4px 10px; font-size:12px; text-decoration:none;" %}
-    <a href="{{ url(tri=(not data.filters.tri)) }}"
-       style="{{ chip }}{{ chip_on if data.filters.tri else chip_off }}"><b>삼박자</b> 외인+·기관+·개인−</a>
-    <a href="{{ url(f3=(not data.filters.f3), f5=false) }}"
-       style="{{ chip }}{{ chip_on if data.filters.f3 else chip_off }}">외인 +3%p↑</a>
-    <a href="{{ url(f5=(not data.filters.f5), f3=false) }}"
-       style="{{ chip }}{{ chip_on if data.filters.f5 else chip_off }}">외인 +5%p↑</a>
-    <a href="{{ url(pbr=(not data.filters.pbr)) }}"
-       style="{{ chip }}{{ chip_on if data.filters.pbr else chip_off }}">PBR ≤ {{ data.pbr_max }}</a>
-    <a href="{{ url(inst=(not data.filters.inst)) }}"
-       style="{{ chip }}{{ chip_on if data.filters.inst else chip_off }}">기관 동반</a>
-    <a href="{{ url(indiv=(not data.filters.indiv)) }}"
-       style="{{ chip }}{{ chip_on if data.filters.indiv else chip_off }}"
-       title="근거: 백테스트 H3 — 개인 쏠림 상위 종목은 코스피 1~3개월 유의한 저성과 (/backtest)">개인 순매도</a>
     <a href="{{ url(nopref=(not data.filters.nopref)) }}"
        style="{{ chip }}{{ chip_on if data.filters.nopref else chip_off }}">우선주 제외</a>
-    <a href="{{ url(minamt=(not data.filters.minamt)) }}"
-       style="{{ chip }}{{ chip_on if data.filters.minamt else chip_off }}">순매수 {{ data.min_netbuy }}억↑</a>
 </div>
 
-<div style="font-size:12px; color:#888; margin-bottom:10px;">
-    조건 충족 <b style="color:#333;">{{ "{:,}".format(data.matched) }} / {{ "{:,}".format(data.total) }}</b>종목
-    · 기준 {{ data.base_date }} → {{ data.as_of or "미상" }} ({{ data.p_name }})
-    {% if data.matched > data.shown %} · 상위 {{ data.shown }}개 표시{% endif %}
+{# ── 경고 플래그 켜진 종목 표 ─────────────────────────────── #}
+<h2 style="font-size:15px; margin:14px 0 4px;">현재 경고 플래그가 켜진 종목
+    <span style="font-size:12px; color:#888; font-weight:normal;">(참고 — 피해야 할 후보가 아니라 점검 결과)</span></h2>
+<div style="font-size:12px; color:#888; margin-bottom:8px;">
+    {{ data.market_name }} <b style="color:#333;">{{ "{:,}".format(data.matched) }} / {{ "{:,}".format(data.total) }}</b>종목에 경고 1개 이상
+    · 기준일 {{ data.as_of or "미상" }}
+    {% if data.matched > data.shown %} · 경고 수 많은 순으로 {{ data.shown }}개 표시{% endif %}
 </div>
 
-<div style="display:flex; flex-direction:column; gap:8px; max-width:640px;">
+<table style="width:100%; max-width:640px; border-collapse:collapse; font-size:13px; background:#fff;">
+    <thead>
+        <tr style="color:#888; font-size:11px; text-align:left; border-bottom:1px solid #ddd;">
+            <th style="padding:6px;">종목</th><th style="padding:6px;">시장</th>
+            <th style="padding:6px; text-align:center;">경고 수</th>
+            <th style="padding:6px; text-align:center;" title="① 코스닥 6개월 상승 추격 · ② 1개월 외인 급증 후 반전 · ③ 개인 쏠림 · ④ 낙폭 구간 · ⑤ 시초가 갭 추격">① ② ③ ④ ⑤</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
     {% for r in data.rows %}
-    <a href="/buy-review/{{ r.code }}?p={{ data.p }}"
-       style="display:block; text-decoration:none; color:inherit;
-              border:1px solid {{ '#f0b429' if r.warn else '#e0e0e0' }};
-              border-radius:10px; padding:12px 14px;
-              background:{{ '#fffbf0' if r.warn else '#fff' }};">
-        {# 1행: 종목명 + 변화폭 + 기간 주가 (강조) #}
-        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px;">
-            <span style="font-weight:bold; font-size:15px; min-width:0;">
-                {{ r.name }}
-                <span style="color:#999; font-size:11px; font-weight:normal;">{{ r.code }}</span>
-            </span>
-            <span style="font-weight:bold; font-size:14px; white-space:nowrap;">
-                <span style="color:{{ '#d32f2f' if r.delta > 0 else '#1565c0' }};">{{ "%+.1f"|format(r.delta) }}%p</span>
-                {% if r.price_chg is not none %}
-                <span style="color:{{ '#d32f2f' if r.price_chg > 0 else '#1565c0' }};">· 주가 {{ "%+.1f"|format(r.price_chg) }}%</span>
-                {% endif %}
-            </span>
-        </div>
-        {# 2행: 지분율 여정 #}
-        <div style="font-size:12px; color:#555; margin-top:3px;">
-            외인 지분율 {{ "%.1f"|format(r.frgn_base) if r.frgn_base is not none else "—" }}%
-            → {{ "%.1f"|format(r.frgn_now) if r.frgn_now is not none else "—" }}%
-            <span style="color:#999; font-size:11px;">({{ data.p_name }} {{ r.rank }}위)</span>
-            {% if r.delta_1w is not none %}
-            <span style="color:#888;">· 1주 {{ "%+.2f"|format(r.delta_1w) }}%p</span>{% if r.accel is defined and data.sort == "accel" %} <b style="color:#1a1a2e; font-size:11px;">(가속 ×{{ r.accel }})</b>{% endif %}
-            {% endif %}
-        </div>
-        {# 3행: 순매수 + 강도 (작게) #}
-        <div style="font-size:11px; color:#777; margin-top:2px;">
-            외인 {{ "{:+,.0f}".format(r.netbuy_frgn) if r.netbuy_frgn is not none else "—" }}억
-            · 기관 {{ "{:+,.0f}".format(r.netbuy_inst) if r.netbuy_inst is not none else "—" }}억
-            · 개인 {{ "{:+,.0f}".format(r.netbuy_indiv) if r.netbuy_indiv is not none else "—" }}억
-            {% if r.strength is not none %}
-            · 주식수比 {{ "%+.2f"|format(r.strength) }}%{% if r.strength_rank is not none and r.strength_rank <= data.rank_cut %} (강도 {{ r.strength_rank }}위){% endif %}
-            {% endif %}
-        </div>
-        <div style="margin-top:5px; display:flex; flex-wrap:wrap; gap:4px;">
-            {% if r.strength is not none and r.strength > 0 and r.stype == "지속" %}
-            <span style="background:#e6f4ea; color:#137333; border-radius:4px; padding:1px 6px; font-size:11px;"
-                  title="3개월 연속 외인 순매수 — 백테스트에서 스파이크형보다 일관 우위">지속형</span>
-            {% elif r.strength is not none and r.strength > 0 and r.stype == "스파이크" %}
-            <span style="background:#fce8e6; color:#c5221f; border-radius:4px; padding:1px 6px; font-size:11px;"
-                  title="이번 달만 순매수, 직전 2개월 순매도 — 백테스트에서 열위">스파이크형</span>
-            {% endif %}
-            {% if r.flag_shares %}
-            <span style="background:#f0b429; color:#5c4400; border-radius:4px; padding:1px 6px; font-size:11px;">⚠ 상장주식수 {{ "%+.1f"|format(r.shares_chg) }}%</span>
-            {% endif %}
-            {% if r.indiv_crowd %}
-            <span style="background:#5f6368; color:#fff; border-radius:4px; padding:1px 6px; font-size:11px;"
-                  title="백테스트 H3: 과거 10년 코스피에서 1~3개월 유의한 저성과 (t=-2.4~-3.7){% if data.market == 'KOSDAQ' %} · 사건 국면에서는 6개월 -9.7%p (36사건, t=-3.2, 상위3 제거 시 -13.4%p){% endif %}">⚠ 개인 몰림 {{ r.indiv_crowd_rank }}위</span>
-            {% endif %}
-            {% if r.price_chg is not none and r.price_chg <= -20 %}
-            <span style="background:#e8eaf6; color:#3949ab; border-radius:4px; padding:1px 6px; font-size:11px;"
-                  title="참고 표기 — 매매 신호 아님. 조건부 백테스트 C2: 수급 베이스(외인 강도 상위 ∩ 지속형)에서 52주 고점 대비 -20% 초과 낙폭군은 코스피 6개월 랜덤 대비 -6.4%p, 강건성 전 항목 음수(-5.5~-8.8%p). 단 표본 희박(월평균 2~3종목)이라 지침 수준. 이 배지는 조회기간 주가 -20% 이하 기준의 근사임">낙폭 구간 ⓘ</span>
-            {% endif %}
-            {% if r.flag_offmkt %}
-            <span style="background:#f0b429; color:#5c4400; border-radius:4px; padding:1px 6px; font-size:11px;">⚠ 장외 지분변동 {{ "%+.1f"|format(r.offmkt) }}%p</span>
-            {% endif %}
-            {% if r.inst_buy %}
-            <span style="background:#e8f0fe; color:#1a56b0; border-radius:4px; padding:1px 6px; font-size:11px;">기관 동반</span>
-            {% endif %}
-            {% if r.indiv_sell %}
-            <span style="background:#f0f0f5; color:#555; border-radius:4px; padding:1px 6px; font-size:11px;">개인 순매도</span>
-            {% endif %}
-            {% if r.pbr is not none %}
-            <span style="background:#f0f0f5; color:#555; border-radius:4px; padding:1px 6px; font-size:11px;">PBR {{ "%.2f"|format(r.pbr) }}</span>
-            {% endif %}
-            <span style="margin-left:auto; color:#999; font-size:11px;">상세 →</span>
-        </div>
-    </a>
+        <tr style="border-bottom:1px solid #eee;">
+            <td style="padding:6px;"><a href="/buy-review/{{ r.code }}" style="color:#1a1a2e; text-decoration:none; font-weight:bold;">{{ r.name }}</a>
+                <span style="color:#999; font-size:11px;">{{ r.code }}</span></td>
+            <td style="padding:6px; color:#666;">{{ r.market_name }}</td>
+            <td style="padding:6px; text-align:center; font-weight:bold; color:{{ grade_bg[r.top_grade] if r.top_grade else '#999' }};">{{ r.n_traps }}</td>
+            <td style="padding:6px; text-align:center; letter-spacing:3px; white-space:nowrap;">
+                {% for t in r.traps %}<span title="{{ t.num }} {{ t.name }} [{{ t.grade }}] — {{ t.evidence }}" style="color:{{ grade_bg[t.grade] if t.hit else '#ccc' }};">{{ '⚠' if t.hit else '·' }}</span>{% endfor %}
+            </td>
+            <td style="padding:6px; text-align:right; white-space:nowrap;"><a href="/buy-review/{{ r.code }}" style="font-size:12px; color:#1a56b0;">상세 →</a></td>
+        </tr>
     {% endfor %}
-</div>
+    </tbody>
+</table>
 {% endif %}
 {% endblock %}

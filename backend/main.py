@@ -565,15 +565,25 @@ def hypothesis(request: Request, db: Session = Depends(get_db)):
     })
 
 
+@app.get("/trap-check")
+def trap_check_alias():
+    """'함정 점검' 별칭 경로 → /buy-review (영구 이동)"""
+    return RedirectResponse("/buy-review", status_code=301)
+
+
 @app.get("/buy-review", response_class=HTMLResponse)
 def buy_review_page(request: Request, market: str = Query("KOSPI"),
-                    p: str = Query("3m"), sort: str = Query("delta"),
-                    f3: bool = Query(False), f5: bool = Query(False),
-                    pbr: bool = Query(False), inst: bool = Query(False),
-                    indiv: bool = Query(False), tri: bool = Query(False),
-                    nopref: bool = Query(False), minamt: bool = Query(False)):
-    """매수 검토 스크리너 — 외인 지분율 변화폭(상대 기간) 카드 리스트"""
-    data = get_buy_review(market, p=p, sort=sort, f3=f3, f5=f5, pbr=pbr, inst=inst, indiv=indiv, tri=tri, nopref=nopref, minamt=minamt)
+                    q: str = Query(None),
+                    nopref: bool = Query(False), minamt: bool = Query(False),
+                    # 옛 스크리너 파라미터 — 북마크 호환용으로 받기만 하고 무시 (422 방지)
+                    p: str = Query(None), sort: str = Query(None),
+                    f3: str = Query(None), f5: str = Query(None), pbr: str = Query(None),
+                    inst: str = Query(None), indiv: str = Query(None), tri: str = Query(None)):
+    """매수 전 함정 점검 (수급) — 종목 검색 + 함정 5종 점검. 매수 후보를 추천하지 않는다."""
+    data = get_buy_review(market, q=q, nopref=nopref, minamt=minamt)
+    # 검색 결과가 정확히 1건이면 바로 상세(점검 결과)로
+    if data.get("q") and len(data.get("matches", [])) == 1:
+        return RedirectResponse(f"/buy-review/{data['matches'][0]['code']}", status_code=302)
     return templates.TemplateResponse("buy_review.html", {
         "request": request,
         "data": data,
@@ -581,19 +591,18 @@ def buy_review_page(request: Request, market: str = Query("KOSPI"),
 
 
 @app.get("/api/buy-review")
-def api_buy_review(market: str = Query("KOSPI"), p: str = Query("3m"),
-                   sort: str = Query("delta"),
-                   f3: bool = Query(False), f5: bool = Query(False),
-                   pbr: bool = Query(False), inst: bool = Query(False),
-                   indiv: bool = Query(False), tri: bool = Query(False),
-                   nopref: bool = Query(False), minamt: bool = Query(False)):
-    """매수 검토 스크리너 JSON"""
-    return JSONResponse(get_buy_review(market, p=p, sort=sort, f3=f3, f5=f5, pbr=pbr, inst=inst, indiv=indiv, tri=tri, nopref=nopref, minamt=minamt))
+def api_buy_review(market: str = Query("KOSPI"), q: str = Query(None),
+                   nopref: bool = Query(False), minamt: bool = Query(False),
+                   p: str = Query(None), sort: str = Query(None),
+                   f3: str = Query(None), f5: str = Query(None), pbr: str = Query(None),
+                   inst: str = Query(None), indiv: str = Query(None), tri: str = Query(None)):
+    """함정 점검 JSON (rows: 경고 플래그 켜진 종목, matches: 검색 결과, checks_legend: 5종 범례)"""
+    return JSONResponse(get_buy_review(market, q=q, nopref=nopref, minamt=minamt))
 
 
 @app.get("/buy-review/{code}", response_class=HTMLResponse)
 def buy_review_detail_page(request: Request, code: str, p: str = Query("3m")):
-    """매수 검토 — 종목 상세 (뼈대: 상단 정보 + 시계열 로드)"""
+    """함정 점검 — 종목 상세 (점검 결과 패널 + 시계열 차트)"""
     data = get_stock_detail(code, p)
     return templates.TemplateResponse("buy_review_detail.html", {
         "request": request,
