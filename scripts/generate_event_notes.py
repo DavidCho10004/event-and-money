@@ -86,13 +86,13 @@ def build_observation(insight):
     if insight["overlaps"]:
         overlaps = ", ".join(
             f"{o['id']} {o['name']}(D+{o['days']}{', 30일 수치에도 섞임' if o['in_shock'] else ''}"
-            f"{', 같은 종목' if o['shared'] else ''})" for o in insight["overlaps"])
-        lines.append(f"- **겹친 사건**: 1년 수치에는 뒤이어 시작된 {len(insight['overlaps'])}건의 영향이 섞여 있다 — {overlaps}")
+            f"{', ' + o['relation'] if o['relation'] else ''})" for o in insight["overlaps"])
+        lines.append(f"- **겹친 사건**: 1년 수치에는 뒤이어 시작된 {insight['nearby_scope']} {len(insight['overlaps'])}건의 영향이 섞여 있을 수 있다 — {overlaps}")
     else:
-        lines.append("- **겹친 사건**: 이후 1년 안에 시작된 다른 사건이 이 앱의 목록에는 없다")
+        lines.append(f"- **겹친 사건**: 이후 1년 안에 시작된 {insight['nearby_scope']}은 이 앱의 목록에 없다")
     if insight["prior"]:
-        prior = ", ".join(f"{o['id']} {o['name']}({-o['days']}일 전{', 같은 종목' if o['shared'] else ''})" for o in insight["prior"])
-        lines.append(f"- **먼저 시작된 사건**: 이 사건 전 1년 안에 {len(insight['prior'])}건 — {prior}. "
+        prior = ", ".join(f"{o['id']} {o['name']}({-o['days']}일 전{', ' + o['relation'] if o['relation'] else ''})" for o in insight["prior"])
+        lines.append(f"- **먼저 시작된 사건**: 이 사건 전 1년 안에 시작된 {insight['nearby_scope']} {len(insight['prior'])}건 — {prior}. "
                      "영향이 이때까지 남아 있었는지는 이 자료로 알 수 없다")
     movers = insight["movers"]
     if movers and (movers["up"] or movers["down"]):

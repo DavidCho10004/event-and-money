@@ -8,7 +8,7 @@ from statistics import mean, median
 
 from backend.services.event_metrics import SHOCK_WINDOW, load_closes, path_metrics
 from backend.services.hypotheses.common import (
-    CASES, KOSDAQ, KOSPI, REJECT, SUPPORT, UNCLEAR, boot_diff_ci, case_row, fmt_ci, fmt_p, judge, lead_symbol, ret,
+    CASES, KOSDAQ, KOSPI, REJECT, SUPPORT, UNCLEAR, boot_diff_ci, case_row, fmt_ci, judge, lead_symbol, ret,
     result, sens, with_tag)
 from backend.services.stats import perm_test_p, sign_test_p
 

@@ -11,7 +11,7 @@
 
 1. **[수급프로젝트_중간점검_보고서-26.07.17.md](수급프로젝트_중간점검_보고서-26.07.17.md)** — 전체 서사.
    무엇을 만들었고, 무엇을 검증했고, 왜 그 결론에 도달했는지 (요약 → 시스템 → 검증 총괄 → 교훈 → 한계 → 다음 단계)
-2. **[hypotheses.md](hypotheses.md)** — 가설 검증 대장 (공식 기록).
+2. **[hypotheses.md](hypotheses.md)** — 수급편 가설 검증 대장 (공식 기록). 본편(사건×자산) 가설은 **[hypotheses_main.md](hypotheses_main.md)**.
    가설별 사전 예상·결과·기각 근거 한 줄씩. 재현 명령어 포함. **2026-07-14부로 수급 전략 탐색 영구 종료** — 이후 열람용
 3. **운영 화면 [/backtest](https://event-and-money-production.up.railway.app/backtest)** — 전 검증 성적표 + 강건성 열 + 결론 배너.
    숫자를 눈으로 확인하는 곳 (코드: [backend/templates/backtest.html](../backend/templates/backtest.html), [backend/services/backtest_view.py](../backend/services/backtest_view.py))

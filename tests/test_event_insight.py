@@ -85,7 +85,8 @@ def test_insight_builds_clean_sentences(db, event_id):
     for text in texts:
         assert not re.search(r"\bNone\b|\bnan\b|\binf\b", text), text
         assert not any(word in text for word in ADVICE), text
-    assert 1 <= len(insight["sentences"]) <= 2
+    # 결론은 1~2문장, 장 마감 뒤에 알려진 사건만 단서 문장이 하나 더 붙는다
+    assert 1 <= len(insight["sentences"]) <= 2 + ei.reacts_next_day(_event(db, event_id))
     assert all(s.endswith("다.") for s in insight["sentences"])
     assert "%" in insight["headline"] or "미확보" in insight["headline"]
     assert [c["key"] for c in insight["facts"]["cards"]] == ["day0", "low30", "recover", "year"]
@@ -359,12 +360,28 @@ def test_movers_universe(db):
 def test_overlaps(db):
     """이후 365일 안의 매크로 사건 + 같은 종목이 직접영향인 기업 사건"""
     found = {o["id"]: o for o in ei.build_insight(db, _event(db, "M012"))["overlaps"]}
-    assert found["M023"]["shared"] == ["035720.KS"]
+    assert found["M023"]["relation"] == "같은 종목"
     assert {"C04", "C03", "D06", "A06"} <= set(found)
     assert all(0 <= o["days"] <= 365 for o in found.values())
     assert ei.build_insight(db, _event(db, "E01"))["overlaps"][0]["in_shock"]  # 그리스 위기가 D+3에 시작
     prior = ei.build_insight(db, _event(db, "A06"))["prior"]  # 먼저 시작된 사건은 따로, 가까운 것부터
     assert [(o["id"], o["days"]) for o in prior][:2] == [("D06", -50), ("C03", -90)]
+
+
+def test_nearby_includes_comparison_group_events(db):
+    """비교군 종목이 당사자인 기업 사건도 알린다. 관련 없는 기업 사건은 빼되 범위를 문구로 밝힌다"""
+    insight = ei.build_insight(db, _event(db, "M010"))
+    found = {o["id"]: o["relation"] for o in insight["overlaps"]}
+    assert found["M016"] == "비교군 종목"  # 비교군 SK이노베이션의 배터리 분할 발표
+    assert "M021" not in found             # 관련 없는 공모주
+    assert "비교군 종목" in insight["nearby_scope"]
+    assert ei.build_insight(db, _event(db, "A07"))["nearby_scope"] == "다른 매크로 사건"
+
+
+def test_after_close_event_says_day0_is_before(db):
+    """장 마감 뒤에 알려진 사건은 결론 문장에서 당일 값이 사건 전 움직임임을 밝힌다"""
+    assert "사건 전 움직임" in ei.build_insight(db, _event(db, "M017"))["headline"]
+    assert "사건 전 움직임" not in ei.build_insight(db, _event(db, "B01"))["headline"]
 
 
 def test_diff_never_mixes_ipo_price(db):

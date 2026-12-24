@@ -21,10 +21,14 @@
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Malgun Gothic', sans-serif; background: #f5f5f5; color: #333; }
         .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
-        nav { background: #1a1a2e; padding: 12px 20px; }
-        nav a { color: #eee; text-decoration: none; margin-right: 20px; font-size: 14px; }
+        nav { background: #1a1a2e; padding: 10px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 26px; }
+        nav a { color: #eee; text-decoration: none; font-size: 14px; white-space: nowrap; }
         nav a:hover { color: #e94560; }
+        nav a.on { color: #fff; font-weight: bold; border-bottom: 2px solid #e94560; }
         nav .brand { font-weight: bold; font-size: 16px; }
+        nav .nav-group { display: flex; align-items: center; gap: 14px; }
+        nav .nav-label { color: #9aa0b8; font-size: 11px; border: 1px solid #4a4f6a; border-radius: 4px; padding: 1px 5px; white-space: nowrap; }
+        nav .nav-short { display: none; }
         h1 { margin: 20px 0 10px; font-size: 22px; }
         h2 { margin: 15px 0 8px; font-size: 18px; }
         table { border-collapse: collapse; width: 100%; background: #fff; margin: 10px 0; }
@@ -60,21 +64,39 @@
             .container { padding: 10px; }
             h1 { font-size: 18px; }
             h2 { font-size: 16px; }
-            nav { padding: 10px 12px; }
-            nav a { margin-right: 12px; font-size: 13px; }
+            /* 두 줄 고정: 1행 = 본편, 2행 = 수급편. 아주 좁은 화면에서는 줄 안에서만 옆으로 민다 */
+            nav { padding: 8px 10px; gap: 7px 10px; flex-direction: column; align-items: stretch; }
+            nav a { font-size: 13px; }
+            nav .brand { font-size: 13px; }
+            nav .nav-group { gap: 10px; overflow-x: auto; scrollbar-width: none; }
+            nav .nav-group::-webkit-scrollbar { display: none; }
+            nav .brand-wide, nav .nav-main .nav-label, nav .nav-long { display: none; }
+            nav .nav-short { display: inline; }
         }
     </style>
 </head>
 <body>
+    {# 현재 화면 표시: 주소 앞부분이 맞으면 밑줄 #}
+    {% set path = request.url.path %}
+    {% macro nav_link(href, long, short, on) %}<a href="{{ href }}"{% if on %} class="on"{% endif %}><span class="nav-long">{{ long }}</span><span class="nav-short">{{ short }}</span></a>{% endmacro %}
     <nav>
-        <a href="/" class="brand">Event & Money</a>
-        <a href="/">사건 목록</a>
-        <a href="/compare">사건 비교</a>
-        <a href="/heatmap">히트맵</a>
-        <a href="/supply-demand">수급 분석</a>
-        <a href="/buy-review">함정 점검</a>
-        <a href="/backtest">백테스트</a>
-        <a href="/hypothesis">가설 검증</a>
+        <a href="/" class="brand brand-wide">Event & Money</a>
+        <div class="nav-group nav-main">
+            <span class="nav-label">본편</span>
+            <a href="/" class="brand nav-short">E&amp;M</a>
+            {{ nav_link("/", "사건 목록", "목록", path == "/" or path.startswith("/event/")) }}
+            {{ nav_link("/insights", "한눈에 보는 패턴", "패턴", path == "/insights") }}
+            {{ nav_link("/assets", "자산별", "자산별", path.startswith("/asset")) }}
+            {{ nav_link("/heatmap", "히트맵", "히트맵", path == "/heatmap") }}
+            {{ nav_link("/compare", "비교", "비교", path == "/compare") }}
+            {{ nav_link("/hypothesis", "가설", "가설", path == "/hypothesis") }}
+        </div>
+        <div class="nav-group">
+            <span class="nav-label">수급편</span>
+            {{ nav_link("/supply-demand", "수급 분석", "수급 분석", path == "/supply-demand") }}
+            {{ nav_link("/buy-review", "함정 점검", "함정 점검", path.startswith("/buy-review")) }}
+            {{ nav_link("/backtest", "백테스트", "백테스트", path == "/backtest") }}
+        </div>
     </nav>
     <div class="container">
         {% block content %}{% endblock %}
@@ -85,7 +107,8 @@
         <b>정보 제공 목적</b>의 자료이며, 자본시장법상 투자자문·투자권유·유사투자자문에 해당하지 않습니다.
         제시된 종목·순위·수치는 <b>매수/매도 신호가 아니며</b> 과거 데이터에 기반한 통계입니다.
         모든 투자 판단과 그 결과에 대한 책임은 전적으로 이용자 본인에게 있습니다.
-        데이터 출처: Yahoo Finance(Adjusted Close), KRX 등. 지연·오류가 있을 수 있습니다.
+        데이터 출처: Yahoo Finance(Adjusted Close), KRX 등. 지연·오류가 있을 수 있습니다.<br>
+        <b>본편 데이터 기준일</b> {{ data_as_of() or "미확보" }} (KOSPI·S&amp;P 500 마지막 종가). 수급편은 각 화면에 표시된 기준일을 따릅니다.
     </footer>
 </body>
 </html>

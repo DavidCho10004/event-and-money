@@ -249,7 +249,7 @@ def test_micro_samples_match_tags(results):
 def test_hypothesis_page_renders(results):
     """화면이 오류 없이 그려지고, 결론 문장이 모두 들어가며, 옛 안내 상자는 없다"""
     from backend.main import templates
-    html = templates.get_template("hypothesis.html").render(request=SimpleNamespace(url="/hypothesis"), r=results)
+    html = templates.get_template("hypothesis.html").render(request=SimpleNamespace(url=SimpleNamespace(path="/hypothesis")), r=results)
     assert "재검증 중" not in html and "사전등록" in html
     for h in results["items"]:
         assert f'id="{h["id"]}"' in html and h["rule_ko"].split("(")[0] in html.replace("&lt;", "<")

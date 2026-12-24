@@ -61,19 +61,32 @@ def build_peers(db, event, names):
 
 
 def _nearby_events(db, event, first, last):
-    """anchor + first일 ~ anchor + last일에 시작된 다른 매크로 사건과, 직접영향 종목이 겹치는 기업 사건"""
-    mine = set(entities(event)[0])
+    """anchor + first일 ~ anchor + last일에 시작된 다른 매크로 사건과, 관련 기업 사건.
+
+    관련 기업 사건 = 그 사건의 직접영향 종목이 이 사건의 직접영향 종목이거나 비교군 종목인 것.
+    비교군 종목에 다른 사건이 터지면 '비교군 대비 차이'도 흔들리므로 함께 알린다.
+    나머지 기업 사건은 빼고, 화면에는 nearby_scope()로 그 범위를 밝힌다.
+    """
+    mine, peers = (set(symbols) for symbols in entities(event))
     found = []
     for other in db.query(Event).filter(Event.id != event.id):
         days = (other.anchor - event.anchor).days
         if not first <= days <= last:
             continue
-        shared = mine & set(entities(other)[0])
-        if other.scale == "micro" and not shared:
+        hit = set(entities(other)[0])
+        relation = "같은 종목" if mine & hit else "비교군 종목" if peers & hit else ""
+        if other.scale == "micro" and not relation:
             continue
         found.append({"id": other.id, "name": other.name_ko, "slug": other.slug or other.id,
-                      "days": days, "in_shock": days <= SHOCK_WINDOW, "shared": sorted(shared)})
+                      "days": days, "in_shock": days <= SHOCK_WINDOW, "relation": relation})
     return sorted(found, key=lambda o: (abs(o["days"]), o["id"]))
+
+
+def nearby_scope(event):
+    """겹친 사건을 어디까지 찾았는지 — 목록에 있는데 '없다'고 읽히지 않게 화면과 노트가 함께 쓴다"""
+    if event.scale == "micro":
+        return "매크로 사건이나 이 종목·비교군 종목의 기업 사건"
+    return "다른 매크로 사건"
 
 
 def build_overlaps(db, event):

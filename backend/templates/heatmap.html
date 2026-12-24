@@ -6,52 +6,74 @@
 {% block content %}
 <h1>수익률 히트맵 <span style="font-weight:normal; font-size:14px; color:#888;">({{ rows|length }}건 × {{ asset_list|length }}자산)</span></h1>
 <p style="color:#666; font-size:13px; margin-bottom:10px;">
-    빨강 = 상승, 파랑 = 하락, 흰색 = 변화 없음. 진할수록 큰 변동. 셀 클릭 → 사건 상세.
+    사건(행)마다 자산(열)이 사건 전날보다 얼마나 움직였는지 색으로 본다. 셀이나 사건을 누르면 사건 상세, 자산명을 누르면 자산별 화면으로 간다.
 </p>
 
-<form method="get" class="hm-form">
+{# 필터 링크: 바꾸는 조건만 덮어쓰고 나머지는 유지한다 #}
+{% macro chip(label, on, s=scale, p=period, a=assets_mode, o=sort, cls="") -%}
+<a href="?{{ [("scale", s), ("period", p), ("assets", a), ("sort", o)]|selectattr(1)|list|urlencode }}" class="hm-chip {% if on %}active{% endif %} {{ cls }}">{{ label }}</a>
+{%- endmacro %}
+<div class="hm-form">
     <div class="hm-filter-group">
-        <span class="hm-label">스케일</span>
-        <a href="?period={{ period }}&assets={{ assets_mode }}" class="hm-chip {% if not scale %}active{% endif %}">전체</a>
-        <a href="?scale=macro&period={{ period }}&assets={{ assets_mode }}" class="hm-chip {% if scale=='macro' %}active{% endif %}">🌍 매크로 ({{ scale_counts.get('macro', 0) }})</a>
-        <a href="?scale=micro&period={{ period }}&assets={{ assets_mode }}" class="hm-chip {% if scale=='micro' %}active{% endif %}">🏢 마이크로 ({{ scale_counts.get('micro', 0) }})</a>
+        <span class="hm-label">사건</span>
+        {{ chip("전체", not scale, s=none) }}
+        {{ chip("🌍 매크로 (%d)"|format(scale_counts.get('macro', 0)), scale == 'macro', s='macro') }}
+        {{ chip("🏢 마이크로 (%d)"|format(scale_counts.get('micro', 0)), scale == 'micro', s='micro') }}
+        <span class="hm-label hm-label-2">순서</span>
+        {{ chip("최신순", sort == 'date', o='date') }}
+        {{ chip("유형순", sort == 'category', o='category') }}
     </div>
     <div class="hm-filter-group">
         <span class="hm-label">시점</span>
-        {% for p in periods %}
-        <a href="?{% if scale %}scale={{ scale }}&{% endif %}period={{ p }}&assets={{ assets_mode }}"
-           class="hm-chip {% if p == period %}active{% endif %}{% if p.startswith('D-') %} hm-chip-pre{% endif %}">{{ 'D0 사건일' if p == 'D0' else p }}</a>
+        {% for p in periods %}{{ chip('D0 사건일' if p == 'D0' else p, p == period, p=p, cls='hm-chip-pre' if p.startswith('D-') else '') }}
         {% endfor %}
     </div>
     <div class="hm-filter-group">
         <span class="hm-label">자산</span>
-        <a href="?{% if scale %}scale={{ scale }}&{% endif %}period={{ period }}&assets=summary" class="hm-chip {% if assets_mode=='summary' %}active{% endif %}">🌐 글로벌 요약</a>
-        <a href="?{% if scale %}scale={{ scale }}&{% endif %}period={{ period }}&assets=korea" class="hm-chip {% if assets_mode=='korea' %}active{% endif %}">🇰🇷 한국 요약</a>
-        <a href="?{% if scale %}scale={{ scale }}&{% endif %}period={{ period }}&assets=all" class="hm-chip {% if assets_mode=='all' %}active{% endif %}">전체</a>
+        {{ chip("🌐 글로벌 요약", assets_mode == 'summary', a='summary') }}
+        {{ chip("🇰🇷 한국 요약", assets_mode == 'korea', a='korea') }}
+        {{ chip("전체", assets_mode == 'all', a='all') }}
     </div>
-</form>
+</div>
 
 {% if rows|length == 0 or asset_list|length == 0 %}
 <p style="color:#999; margin-top:30px;">해당 조건의 사건/자산이 없습니다.</p>
 {% else %}
-<div class="hm-scroll">
+{# 범례: 이 시점의 색 경계 (단위별로 다르다). 상승·하락 경계가 같으므로 한 줄로 보인다 #}
+{% macro legend(unit, label) %}
+{% set t = thresholds[unit] %}{% set suffix = {"pct": "%", "bp": "bp", "pt": "pt"}[unit] %}
+<div class="hm-legend"><b>{{ label }}</b>
+    {% for i in [1, 2, 3, 4, 5] %}<span><i class="cell-pos-{{ i }}"></i><i class="cell-neg-{{ i }}"></i>{% if i == 1 %}0~{{ t[0] }}{% elif i == 5 %}{{ t[3] }}{{ suffix }} 초과{% else %}~{{ t[i - 1] }}{% endif %}</span>{% endfor %}
+</div>
+{% endmacro %}
+<div class="hm-legends">
+    <div class="hm-legend">색은 사건 전날 대비 변화의 크기 — 빨강 상승, 파랑 하락</div>
+    {{ legend("pct", "가격") }}
+    {% if "bp" in units %}{{ legend("bp", "금리") }}{% endif %}
+    {% if "pt" in units %}{{ legend("pt", "VIX") }}{% endif %}
+</div>
+<div class="hm-scroll" tabindex="0" aria-label="사건과 자산 히트맵">
 <table class="hm-table">
     <thead>
         <tr>
             <th class="hm-sticky-left">사건 / 자산</th>
             {% for a in asset_list %}
-            <th class="hm-asset-h" title="{{ a.name_ko }} ({{ a.asset_class }})">{{ a.symbol }}</th>
+            <th class="hm-asset-h" title="{{ a.name_ko }} · {{ a.symbol }}"><a href="/asset/{{ a.symbol|urlencode }}">{{ core_names.get(a.symbol, a.name_ko) }}</a></th>
             {% endfor %}
         </tr>
     </thead>
     <tbody>
     {% for row in rows %}
+        {% if sort == 'category' and (loop.first or loop.previtem.event.category != row.event.category) %}
+        {% set cat = row.event.category %}
+        <tr class="hm-group"><td class="hm-sticky-left">{{ category_names.get(cat, cat) }} <small>{{ rows|selectattr('event.category', 'equalto', cat)|list|length }}건</small></td><td colspan="{{ asset_list|length }}"></td></tr>
+        {% endif %}
         <tr>
             <td class="hm-sticky-left hm-event-cell">
                 <a href="/event/{{ row.event.slug or row.event.id }}" class="hm-event-link">
                     <span class="badge badge-{{ row.event.category }}">{{ row.event.id }}</span>
-                    <span class="hm-event-name">{{ row.event.name_ko[:22] }}{% if row.event.name_ko|length > 22 %}…{% endif %}</span>
-                    <small class="hm-event-date">{{ row.event.event_date }}</small>
+                    <span class="hm-event-name">{{ row.event.name_ko }}</span>
+                    <small class="hm-event-date">{{ row.event.event_date }}{% if row.event.anchor != row.event.event_date %} (기준일 {{ row.event.anchor }}){% endif %}</small>
                 </a>
             </td>
             {% for cell in row.cells %}
@@ -68,12 +90,18 @@
         </tr>
     {% endfor %}
     </tbody>
+    <tfoot>
+        <tr><td class="hm-sticky-left">중앙값 <small>보이는 {{ rows|length }}건</small></td>
+            {% for c in summary %}<td class="{{ c.cls }}">{% if c.stat %}{{ format_value(c.stat.median, c.stat.unit, 0 if c.stat.unit == 'bp' else 1) }}{% else %}—{% endif %}</td>{% endfor %}</tr>
+        <tr><td class="hm-sticky-left">상승 건수</td>
+            {% for c in summary %}<td>{% if c.stat %}{{ c.stat.up }}/{{ c.stat.n }}{% else %}—{% endif %}</td>{% endfor %}</tr>
+    </tfoot>
 </table>
 </div>
 
 <p style="font-size:11px; color:#888; margin-top:8px;">
-    셀 숫자: {{ period }} 시점의 기준가 대비 변화. 셀 클릭 시 해당 사건 상세 페이지로 이동.<br>
-    색 단계: %·pt는 ±2/5/10/20, 금리(bp)는 ±10/25/50/100.
+    셀 숫자: {{ 'D0(사건일)' if period == 'D0' else period }} 시점의 사건 전날 종가 대비 변화{% if period.startswith('D-') %}(D−N은 N일 전 → 사건 전날){% endif %}. 색 경계는 시점과 단위에 따라 다르다.<br>
+    중앙값·상승 건수에서 공모가·상장일 기준 값은 뺐다.
 </p>
 {{ rc.footnotes(has_listing_base) }}
 {% endif %}
@@ -94,8 +122,15 @@
     .hm-chip-pre { font-style:italic; color:#888; }
     .hm-chip-pre.active { color:#fff; font-style:normal; }
 
-    .hm-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; max-width:100%; }
-    .hm-table { border-collapse:collapse; }
+    .hm-label-2 { margin-left:14px; }
+    .hm-legends { margin:0 0 8px; display:flex; flex-direction:column; gap:4px; color:#555; }
+    .hm-legend { display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px; font-size:11px; }
+    .hm-legend b { font-weight:600; min-width:26px; }
+    .hm-legend i { display:inline-block; width:11px; height:11px; vertical-align:-1px; margin-right:2px; }
+
+    /* 표 안에서만 스크롤 — 머리글·자산명·요약 행은 항상 보인다 */
+    .hm-scroll { overflow:auto; -webkit-overflow-scrolling:touch; max-width:100%; max-height:80vh; border:1px solid #e0e0e0; }
+    .hm-table { border-collapse:separate; border-spacing:0; margin:0; width:100%; }
     .hm-table th, .hm-table td {
         border:1px solid #e0e0e0; font-size:11px; padding:3px 5px;
         white-space:nowrap; text-align:center;
@@ -104,12 +139,20 @@
         background:#1a1a2e; color:#fff; font-weight:normal; padding:5px 7px;
         position:sticky; top:0; z-index:2;
     }
-    .hm-asset-h { font-family:monospace; font-size:10px; }
+    .hm-table thead th.hm-asset-h { white-space:normal; word-break:keep-all; overflow-wrap:break-word; min-width:52px; line-height:1.3; vertical-align:bottom; }
+    .hm-asset-h a { color:#fff; }
+    .hm-group td { background:#e9ebf2 !important; font-weight:600; color:#1a1a2e; text-align:left !important; }
+    .hm-group small, .hm-table tfoot small { font-weight:normal; color:#666; }
+    .hm-table tfoot td { position:sticky; bottom:0; z-index:2; font-weight:600; height:24px; }
+    .hm-table tfoot td:not([class]) { background:#f4f5f8; }
+    .hm-table tfoot tr:first-child td { bottom:24px; border-top:2px solid #1a1a2e; }
+    .hm-table tfoot td.hm-sticky-left { z-index:4; background:#f4f5f8; }
     .hm-sticky-left {
         position:sticky; left:0; z-index:3;
-        background:#fff; min-width:200px; max-width:230px; text-align:left;
+        background:#fff; min-width:200px; max-width:230px;
     }
     .hm-table thead th.hm-sticky-left { background:#1a1a2e; z-index:4; }
+    .hm-table td.hm-sticky-left { text-align:left; white-space:normal; }
     .hm-event-cell { padding:5px 8px !important; }
     .hm-event-link {
         display:block; color:#333; text-decoration:none; font-size:12px; line-height:1.3;
@@ -120,24 +163,28 @@
 
     .hm-cell { cursor:pointer; font-weight:600; min-width:42px; }
     .hm-cell:hover { outline:2px solid #1a1a2e; outline-offset:-2px; position:relative; }
-    .cell-na { background:#f0f0f0; color:#ccc; cursor:default; }
+    .cell-na { background:#f0f0f0; color:#999; cursor:default; }
     .cell-na:hover { outline:none; }
     .cell-zero { background:#fff; color:#777; }
     .lag-mark { font-weight:normal; opacity:0.7; }
     /* 한국식: 상승=빨강, 하락=파랑 */
-    .cell-pos-1 { background:#fdecea; color:#c0392b; }
-    .cell-pos-2 { background:#fab1a0; color:#922b21; }
-    .cell-pos-3 { background:#f1948a; color:#fff; }
+    .cell-pos-1 { background:#fdecea; color:#a93226; }
+    .cell-pos-2 { background:#fac9bf; color:#7b241c; }
+    .cell-pos-3 { background:#f1948a; color:#4a0f0a; }
     .cell-pos-4 { background:#e74c3c; color:#fff; }
     .cell-pos-5 { background:#a93226; color:#fff; }
-    .cell-neg-1 { background:#eaf2f8; color:#2471a3; }
-    .cell-neg-2 { background:#aed6f1; color:#1f618d; }
-    .cell-neg-3 { background:#5dade2; color:#fff; }
+    .cell-neg-1 { background:#eaf2f8; color:#1f618d; }
+    .cell-neg-2 { background:#bfddf3; color:#1a4d73; }
+    .cell-neg-3 { background:#74b9e6; color:#0b2f4a; }
     .cell-neg-4 { background:#2980b9; color:#fff; }
     .cell-neg-5 { background:#1a5276; color:#fff; }
 
     @media (max-width:640px) {
-        .hm-sticky-left { min-width:140px; max-width:160px; }
+        .hm-sticky-left { min-width:128px; max-width:128px; }
+        .hm-table thead th.hm-asset-h { min-width:40px; }
+        .hm-legend { gap:2px 8px; font-size:10px; }
+        .hm-label-2 { margin-left:0; }
+        .hm-scroll { max-height:75vh; }
         .hm-event-name { font-size:11px; }
         .hm-table td, .hm-table th { font-size:10px; padding:2px 4px; }
         .hm-cell { min-width:34px; }

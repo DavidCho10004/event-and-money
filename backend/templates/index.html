@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_return_cell.html" as rc with context %}
 {% block title %}사건 목록 — Event & Money{% endblock %}
 {% block content %}
 <div style="border:1px solid #e0e0e0; border-radius:10px; padding:12px 16px; margin-bottom:14px;
@@ -7,32 +8,32 @@
     <b>본편</b>은 사건(전쟁·금융위기 등)별 자산 반응 분석,
     <b>수급편</b>은 코스피·코스닥 투자자별 수급 데이터와 그 신호의 백테스트입니다.
     <div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:6px;">
-        <a href="/heatmap" style="background:#1a1a2e; color:#fff; border-radius:6px; padding:4px 12px; font-size:12px; text-decoration:none;">본편: 사건×자산 히트맵</a>
+        <a href="/insights" style="background:#1a1a2e; color:#fff; border-radius:6px; padding:4px 12px; font-size:12px; text-decoration:none;">본편: 한눈에 보는 패턴</a>
+        <a href="/heatmap" style="background:#fff; color:#1a1a2e; border:1px solid #1a1a2e; border-radius:6px; padding:4px 12px; font-size:12px; text-decoration:none;">본편: 사건×자산 히트맵</a>
         <a href="/buy-review" style="background:#e94560; color:#fff; border-radius:6px; padding:4px 12px; font-size:12px; text-decoration:none;">수급: 함정 점검</a>
         <a href="/backtest" style="background:#fff; color:#555; border:1px solid #ccc; border-radius:6px; padding:4px 12px; font-size:12px; text-decoration:none;">수급: 백테스트 결론</a>
     </div>
 </div>
 <h1>사건 목록 ({{ events|length }}건)</h1>
 
+{# 필터 링크: 바꾸는 조건만 덮어쓰고 나머지(검색어·정렬)는 유지한다 #}
+{% macro link(scale, category, q=current_q, sort=current_sort) -%}
+/?{{ [("scale", scale), ("category", category), ("q", q), ("sort", "" if sort == "date_desc" else sort)]|selectattr(1)|list|urlencode }}
+{%- endmacro %}
 <div class="filter-bar scale-bar">
-    <a href="/{% if current_category %}?category={{ current_category }}{% endif %}"
-       class="{% if not current_scale %}active{% endif %}">전체</a>
-    <a href="/?scale=macro{% if current_category %}&category={{ current_category }}{% endif %}"
-       class="{% if current_scale == 'macro' %}active{% endif %}">
+    <a href="{{ link(none, current_category) }}" class="{% if not current_scale %}active{% endif %}">전체</a>
+    <a href="{{ link('macro', none) }}" class="{% if current_scale == 'macro' %}active{% endif %}">
         🌍 매크로 ({{ scale_counts.get('macro', 0) }})
     </a>
-    <a href="/?scale=micro{% if current_category %}&category={{ current_category }}{% endif %}"
-       class="{% if current_scale == 'micro' %}active{% endif %}">
+    <a href="{{ link('micro', none) }}" class="{% if current_scale == 'micro' %}active{% endif %}">
         🏢 마이크로 ({{ scale_counts.get('micro', 0) }})
     </a>
 </div>
 
 <div class="filter-bar">
-    <a href="/{% if current_scale %}?scale={{ current_scale }}{% endif %}"
-       class="{% if not current_category %}active{% endif %}">전체</a>
+    <a href="{{ link(current_scale, none) }}" class="{% if not current_category %}active{% endif %}">전체</a>
     {% for cat, name, count in categories %}
-    <a href="/?category={{ cat }}{% if current_scale %}&scale={{ current_scale }}{% endif %}"
-       class="{% if current_category == cat %}active{% endif %}">
+    <a href="{{ link(none, cat) }}" class="{% if current_category == cat %}active{% endif %}">
         {{ name }} ({{ count }})
     </a>
     {% endfor %}
@@ -41,44 +42,95 @@
 <form method="get" class="search-bar">
     {% if current_scale %}<input type="hidden" name="scale" value="{{ current_scale }}">{% endif %}
     {% if current_category %}<input type="hidden" name="category" value="{{ current_category }}">{% endif %}
-    <input type="search" name="q" value="{{ current_q }}" placeholder="사건명·설명 검색 (예: 오일, 카카오, 상속)" autocomplete="off">
-    <select name="sort" onchange="this.form.submit()">
+    <input type="search" name="q" value="{{ current_q }}" placeholder="사건명·유형·ID (예: 9·11, 카카오, 전쟁, B05)" autocomplete="off">
+    <select name="sort" onchange="this.form.submit()" aria-label="정렬">
         <option value="date_desc" {% if current_sort == 'date_desc' %}selected{% endif %}>최신순</option>
         <option value="date_asc" {% if current_sort == 'date_asc' %}selected{% endif %}>오래된순</option>
+        <option value="shock" {% if current_sort == 'shock' %}selected{% endif %}>충격 큰 순 (하락폭)</option>
         <option value="category" {% if current_sort == 'category' %}selected{% endif %}>카테고리순</option>
     </select>
     <button type="submit">검색</button>
     {% if current_q %}
-    <a href="/{% if current_scale or current_category %}?{% if current_scale %}scale={{ current_scale }}{% endif %}{% if current_scale and current_category %}&{% endif %}{% if current_category %}category={{ current_category }}{% endif %}{% endif %}"
-       class="search-clear">✕ 초기화</a>
+    <a href="{{ link(current_scale, current_category, '') }}" class="search-clear">✕ 초기화</a>
     {% endif %}
 </form>
 
-{% if current_q and events|length == 0 %}
-<p style="color:#999; margin:20px 0;">"{{ current_q }}"에 해당하는 사건이 없습니다.</p>
+{% if events|length == 0 %}
+<p style="color:#777; margin:20px 0;">{% if current_q %}"{{ current_q }}"에 해당하는 사건이 없습니다.{% else %}조건에 맞는 사건이 없습니다.{% endif %}</p>
 {% endif %}
 
+{# 사건명 칸: 모바일에서는 유형·날짜를 이름 아래에 붙인다 #}
+{% macro name_cell(e, sub="") %}
+<td class="ev-name">
+    <a href="/event/{{ e.slug or e.id }}" class="event-link">{{ e.name_ko }}</a>
+    <div class="ev-sub"><span class="badge badge-{{ e.category }}">{{ category_names.get(e.category, e.category) }}</span>
+        {{ e.event_date.strftime('%Y.%m') }}{% if sub %} · {{ sub }}{% endif %}</div>
+    {% if e.anchor != e.event_date %}<small class="anchor">충격이 시작된 {{ e.anchor }} 기준으로 계산</small>{% endif %}
+</td>
+{% endmacro %}
+{% macro return_cell(r, cls="") %}
+<td class="num {{ cls }}">{% if r %}<span class="{{ rc.value_class(r.return_pct|float|round(1)) }}" title="{{ rc.cell_title(r) }}">{{ rc.cell_text(r, 1) }}</span>{% if r.base_kind == 'ipo_price' %}<sup class="lag-mark">*</sup>{% endif %}{% else %}<span class="na">—</span>{% endif %}</td>
+{% endmacro %}
+
+{% if macro_events %}
+<h2>매크로 사건 {{ macro_events|length }}건 <small>S&amp;P 500 기준</small></h2>
 <table class="event-list">
-    <thead>
-        <tr>
-            <th>카테고리</th>
-            <th>사건명</th>
-            <th>날짜</th>
-        </tr>
-    </thead>
+    <thead><tr>
+        <th class="wide">유형</th><th>사건</th><th class="wide">날짜</th>
+        <th class="wide">당일</th><th>30일 최저</th><th>첫 회복</th>
+    </tr></thead>
     <tbody>
-        {% for e in events %}
-        <tr onclick="location.href='/event/{{ e.slug or e.id }}'" style="cursor:pointer;">
-            <td><span class="badge badge-{{ e.category }}">{{ category_names.get(e.category, e.category) }}</span></td>
-            <td style="text-align:left;">
-                <a href="/event/{{ e.slug or e.id }}" class="event-link">{{ e.name_ko }}</a>
-            </td>
-            <td class="date-full">{{ e.event_date }}</td>
-            <td class="date-short">{{ e.event_date.strftime('%Y.%m') }}</td>
+    {% for e in macro_events %}
+        {% set m = metrics[e.id] %}{% set p = m.path %}
+        <tr onclick="location.href='/event/{{ e.slug or e.id }}'">
+            <td class="wide"><span class="badge badge-{{ e.category }}">{{ category_names.get(e.category, e.category) }}</span></td>
+            {{ name_cell(e) }}
+            <td class="wide">{{ e.event_date }}</td>
+            {{ return_cell(m.d0, "wide") }}
+            {% if p %}
+            <td class="num"><span class="{{ rc.value_class(p.low_pct) }}" title="{{ p.low_date }} 종가">{{ format_value(p.low_pct, 'pct', 1) }}</span></td>
+            <td class="num">{% if p.status == 'recovered' %}<span title="{{ p.recover_date }}">{{ "{:,}".format(p.days_to_recover) }}일</span>
+                {% elif p.status == 'no_loss' %}<span class="na" title="30일 안에 기준가 아래로 마감한 날이 없음">하락 없음</span>
+                {% else %}<span title="{{ p.data_end }}까지">미회복</span>{% endif %}</td>
+            {% else %}<td class="na">미확보</td><td class="na">—</td>{% endif %}
         </tr>
-        {% endfor %}
+    {% endfor %}
     </tbody>
 </table>
+{% endif %}
+
+{% if micro_events %}
+<h2>한국 기업 사건 {{ micro_events|length }}건 <small>대표 종목 기준</small></h2>
+<table class="event-list">
+    <thead><tr>
+        <th class="wide">유형</th><th>사건</th><th class="wide">날짜</th>
+        <th class="wide">대표 종목</th><th>당일</th><th>30일 뒤</th>
+    </tr></thead>
+    <tbody>
+    {% for e in micro_events %}
+        {% set m = metrics[e.id] %}
+        <tr onclick="location.href='/event/{{ e.slug or e.id }}'">
+            <td class="wide"><span class="badge badge-{{ e.category }}">{{ category_names.get(e.category, e.category) }}</span></td>
+            {{ name_cell(e, m.name) }}
+            <td class="wide">{{ e.event_date }}</td>
+            <td class="wide"><a href="/asset/{{ m.symbol|urlencode }}" onclick="event.stopPropagation()">{{ m.name }}</a></td>
+            {{ return_cell(m.d0) }}
+            {{ return_cell(m.d30) }}
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
+{% if events %}
+<p class="list-note">
+    30일 최저 = 사건 전날 종가 대비, 사건 뒤 30일 안 가장 낮은 종가(고점 대비 낙폭이 아님) ·
+    첫 회복 = 그 바닥 뒤 처음 사건 전날 종가 이상으로 마감하기까지의 날 수(이후 다시 빠졌을 수 있음), 미회복이면 데이터 마지막 날까지.<br>
+    {% if micro_events %}* 상장 사건의 당일은 공모가 대비, 30일 뒤는 상장 첫날 종가 대비.<br>{% endif %}
+    {% if current_sort == 'shock' %}충격 큰 순 = 매크로는 S&amp;P 500 30일 최저가 낮은 순, 기업 사건은 대표 종목의 당일 하락이 큰 순.<br>{% endif %}
+    {{ lag_note }}
+</p>
+{% endif %}
 
 <style>
     .scale-bar { margin-bottom: 0; }
@@ -98,17 +150,25 @@
     }
     .search-bar button:hover { background: #16213e; }
     .search-clear { font-size: 12px; color: #888; }
-    .event-list { cursor: default; }
+    h2 small { font-size: 12px; font-weight: normal; color: #777; margin-left: 4px; }
+    .event-list tbody tr { cursor: pointer; }
     .event-list tbody tr:hover { background: #e8f4fd; }
+    .event-list .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .event-list .na, .event-list .na span { color: #777; font-size: 12px; }
     .event-link { color: #333; font-weight: 500; }
     .event-link:hover { color: #0066cc; text-decoration: none; }
-    .date-short { display: none; }
+    .event-list td.ev-name { text-align: left; }
+    .anchor { display: block; font-size: 11px; color: #777; }
+    .ev-sub { display: none; }
+    .lag-mark { color: #777; font-weight: normal; }
+    .list-note { font-size: 11px; color: #777; line-height: 1.7; margin-top: 4px; }
 
     @media (max-width: 640px) {
-        .date-full { display: none; }
-        .date-short { display: table-cell; font-size: 12px; white-space: nowrap; }
-        .event-list th, .event-list td { padding: 6px 6px; font-size: 12px; }
-        .badge { font-size: 10px; padding: 2px 5px; }
+        .event-list .wide { display: none; }
+        .event-list th, .event-list td { padding: 7px 6px; font-size: 13px; }
+        .event-list th:not(:nth-child(2)) { white-space: nowrap; }
+        .ev-sub { display: block; font-size: 11px; color: #777; margin-top: 3px; }
+        .badge { font-size: 10px; padding: 1px 5px; }
     }
 </style>
 {% endblock %}

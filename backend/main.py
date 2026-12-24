@@ -26,6 +26,8 @@ from backend.services.buy_review import get_buy_review, get_stock_detail
 from backend.services.backtest_view import get_backtest_view
 from backend.routers.compare import router as compare_router
 from backend.routers.events import router as events_router
+from backend.services import cross_view, event_list
+from backend.routers import insights
 
 app = FastAPI(title="Event & Money")
 
@@ -46,6 +48,8 @@ templates.env.globals.update(
     lag_note=return_def.LAG_NOTE,
     listing_note=return_def.LISTING_NOTE,
 )
+
+insights.register(app, templates)  # /insights, /assets, /asset/{심볼} + 푸터 데이터 기준일
 
 if OUTPUTS_DIR.exists():
     app.mount("/outputs", StaticFiles(directory=str(OUTPUTS_DIR)), name="outputs")
@@ -73,30 +77,21 @@ SCALE_NAMES = {"macro": "매크로", "micro": "마이크로"}
 def index(request: Request, category: str = Query(None), scale: str = Query(None),
           q: str = Query(None), sort: str = Query("date_desc"),
           db: Session = Depends(get_db)):
-    if sort not in ("date_asc", "date_desc", "category"):
+    """사건 목록. 검색·지표·정렬은 backend/services/event_list.py"""
+    if sort not in event_list.SORTS:
         sort = "date_desc"
+    q = (q or "").strip()
 
     query = db.query(Event)
     if category:
         query = query.filter(Event.category == category)
     if scale in ("macro", "micro"):
         query = query.filter(Event.scale == scale)
-    if q:
-        # 사건명(한/영)·설명에서 부분 일치 검색
-        like = f"%{q.strip()}%"
-        query = query.filter(
-            Event.name_ko.ilike(like)
-            | Event.name_en.ilike(like)
-            | Event.description_ko.ilike(like)
-        )
-
-    if sort == "date_asc":
-        query = query.order_by(Event.event_date)
-    elif sort == "category":
-        query = query.order_by(Event.category, Event.event_date.desc())
-    else:  # date_desc (기본: 최신순)
-        query = query.order_by(Event.event_date.desc())
     events = query.all()
+    if q:
+        events = [e for e in events if event_list.matches(e, q, CATEGORY_NAMES.get(e.category, ""))]
+    metrics = event_list.attach_metrics(db, events)
+    events = event_list.sort_events(events, sort, metrics)
 
     categories = db.query(Event.category, func.count()).group_by(Event.category).all()
     cat_list = [(c, CATEGORY_NAMES.get(c, c), n) for c, n in sorted(categories)]
@@ -106,10 +101,13 @@ def index(request: Request, category: str = Query(None), scale: str = Query(None
     return templates.TemplateResponse("index.html", {
         "request": request,
         "events": events,
+        "macro_events": [e for e in events if e.scale != "micro"],
+        "micro_events": [e for e in events if e.scale == "micro"],
+        "metrics": metrics,
         "categories": cat_list,
         "current_category": category,
         "current_scale": scale,
-        "current_q": q or "",
+        "current_q": q,
         "current_sort": sort,
         "scale_counts": scale_counts,
         "category_names": CATEGORY_NAMES,
@@ -139,22 +137,7 @@ SUMMARY_ASSETS_KR = [
 ]
 
 
-# 색 단계 경계 (작은 쪽부터 4개 → 5단계). 단위마다 '큰 변동'의 크기가 다르다
-HEATMAP_THRESHOLDS = {
-    "pct": (2, 5, 10, 20),
-    "bp": (10, 25, 50, 100),
-    "pt": (2, 5, 10, 20),
-}
 
-
-def _heatmap_cell_class(v, unit="pct"):
-    """변화량을 5단계 빨강/파랑 색상 클래스로 매핑. 한국식: 상승=빨강. 0은 중립(회색)."""
-    if v is None:
-        return "cell-na"
-    if v == 0:
-        return "cell-zero"
-    level = 1 + sum(abs(v) > t for t in HEATMAP_THRESHOLDS[unit])
-    return f"cell-{'pos' if v > 0 else 'neg'}-{level}"
 
 
 @app.get("/heatmap", response_class=HTMLResponse)
@@ -162,11 +145,13 @@ def heatmap(request: Request,
             scale: str = Query(None),
             period: str = Query("D+30"),
             assets: str = Query(None),
+            sort: str = Query("date"),
             db: Session = Depends(get_db)):
     """인터랙티브 히트맵 (HTML 테이블).
 
     필터: scale (all/macro/micro), period (D-30~D+365), assets (summary/korea/all)
     assets 미지정 시: scale=micro면 korea, 그 외엔 summary로 자동 선택
+    sort: date(최신순) / category(유형별로 묶고 그 안에서 최신순)
     """
     if period not in PERIOD_ORDER:
         period = "D+30"
@@ -178,6 +163,11 @@ def heatmap(request: Request,
     if scale in ("macro", "micro"):
         eq = eq.filter(Event.scale == scale)
     events = eq.all()
+    sort = sort if sort in ("date", "category") else "date"
+    if sort == "category":
+        # CATEGORY_NAMES에 적힌 순서(매크로 5유형 → 기업 사건 유형)대로 묶는다
+        order = {c: i for i, c in enumerate(CATEGORY_NAMES)}
+        events.sort(key=lambda e: order.get(e.category, len(order)))
 
     # 자산 (asset_class 그룹별 정렬)
     aq = db.query(Asset).order_by(Asset.asset_class, Asset.symbol)
@@ -218,12 +208,25 @@ def heatmap(request: Request,
             r = matrix.get((e.id, a.symbol))
             v = float(r.return_pct) if r else None
             cells.append({"row": r, "value": v,
-                          "cls": _heatmap_cell_class(v, r.unit if r else "pct")})
+                          "cls": cross_view.heat_class(v, r.unit if r else "pct", period)})
         rows.append({"event": e, "cells": cells})
+
+    # 맨 아래 요약 행: 자산(열)별 중앙값·상승 건수. 공모가·상장일 기준 값은 뜻이 달라 뺀다
+    summary = []
+    for a in asset_list:
+        values = [matrix[(e.id, a.symbol)].return_pct for e in events
+                  if (e.id, a.symbol) in matrix and matrix[(e.id, a.symbol)].base_kind == "prev_close"]
+        stat = cross_view.cell_stats(values, return_def.unit_for(a.asset_class))
+        summary.append({"stat": stat,
+                        "cls": cross_view.heat_class(stat["median"], stat["unit"], period) if stat else "cell-na"})
 
     return templates.TemplateResponse("heatmap.html", {
         "request": request,
         "rows": rows,
+        "summary": summary,
+        "sort": sort,
+        "thresholds": cross_view.heat_thresholds(period),
+        "units": {return_def.unit_for(a.asset_class) for a in asset_list},
         "asset_list": asset_list,
         "scale": scale,
         "period": period,

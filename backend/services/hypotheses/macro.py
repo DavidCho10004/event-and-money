@@ -301,7 +301,7 @@ def h5_korea(events, matrix):
         id="h5", title="한국은 과잉반응하나",
         question="같은 사건에서 KOSPI가 S&P 500보다 더 깊이 내려가는가?",
         definition=("두 지수 가격이 모두 있는 사건에서 30일 최저까지의 하락 크기를 짝지어 비교한다. "
-                    "30일 내내 기준가 위였으면 하락 0으로 친다."),
+                    "30일 내내 기준가 위였으면 하락 0으로 친다. 표의 '평소 변동'은 사건 전 250거래일의 일별 변동성이다."),
         n=n, n_text=f"{len(rows)}건" + (f"(차이 0인 {ties}건은 부호검정에서 제외)" if ties else ""), groups=[n], excluded=excluded,
         effect=median(diffs), effect_label="KOSPI가 더 깊었던 사건",
         effect_text=f"{n}건 중 {k}건, 차이 중앙값 {median(diffs):+.1f}%p",
@@ -319,7 +319,7 @@ def h5_korea(events, matrix):
         ],
         sensitivity=sensitivity,
         columns=[("event", "사건", "event"), ("kospi", "KOSPI 30일 최저", "pct"), ("spx", "S&P 30일 최저", "pct"),
-                 ("diff", "하락 차이(%p)", "diff"), ("std_ks", "KOSPI 표준화", "num"), ("std_us", "S&P 표준화", "num")],
+                 ("diff", "하락 차이(%p)", "diff"), ("std_ks", "KOSPI 하락÷평소 변동", "num"), ("std_us", "S&P 하락÷평소 변동", "num")],
         rows=sorted(rows, key=lambda r: -r["diff"]),
         extra_stats={"sum_ratio": sum_ratio, "median_ratio": median(ratios), "std_sum_ratio": std_ratio,
                      "n_ratio": len(ratios), "k": k,

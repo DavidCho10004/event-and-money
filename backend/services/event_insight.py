@@ -14,7 +14,9 @@ import re
 from datetime import timedelta
 
 from backend.models import Asset
-from backend.services.event_context import build_movers, build_overlaps, build_peers, build_prior, build_reversals
+from backend.services.event_context import (
+    build_movers, build_overlaps, build_peers, build_prior, build_reversals, nearby_scope,
+)
 from backend.services.event_data import (
     KR, diff_table, entities, is_listing, lead_symbol, listing_base, load_rows, relapse_path,
 )
@@ -121,7 +123,10 @@ def headline_sentences(event, rows, names):
         first = f"충격 개시일({event.shock_date}) 기준으로 {first}"
     second = (_diff_sentence(event, rows, names) if event.scale == "micro"
               else _subject_sentence(event, KR, names.get(KR, KR), rows))
-    return [first, second] if second else [first]
+    sentences = [first, second] if second else [first]
+    if reacts_next_day(event):
+        sentences.append("사건이 장 마감 뒤에 알려져, 당일 값은 사건 전 움직임이다.")
+    return sentences
 
 
 # ── 근거 카드 ─────────────────────────────────────────────
@@ -239,5 +244,6 @@ def build_insight(db, event):
         "reversals": build_reversals(event, rows, names),
         "overlaps": build_overlaps(db, event),
         "prior": build_prior(db, event),
+        "nearby_scope": nearby_scope(event),
         "notes": build_notes(event, rows, names),
     }
