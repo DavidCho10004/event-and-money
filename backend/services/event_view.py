@@ -13,7 +13,9 @@ from sqlalchemy import func
 
 from backend.db.database import SessionLocal
 from backend.models import Event, Price
-from backend.services.event_insight import KR, US, entities, is_listing, lead_symbol
+from backend.services.event_data import (
+    KR, US, entities, is_listing, lead_symbol, relapse_path,
+)
 from backend.services.event_metrics import SHOCK_WINDOW, YEAR_WINDOW, event_path
 from backend.services.return_def import PERIODS, unit_for
 
@@ -139,10 +141,19 @@ def common_assets(rows_a, rows_b, assets, period, first=()):
 
 
 def path_summary(event, symbol, unit=None):
-    """비교 화면용 30일 최저·첫 회복·1년 최저. % 단위 자산만 (금리·VIX는 최저점 비교가 맞지 않음)"""
+    """비교 화면용 30일 최저·첫 회복(과 그 뒤 재하락)·1년 최저. % 단위 자산만 (금리·VIX는 최저점 비교가 맞지 않음)"""
     if unit != "pct":
         return None
-    return {"p30": event_path(event, symbol, SHOCK_WINDOW), "p365": event_path(event, symbol, YEAR_WINDOW)}
+    p30 = event_path(event, symbol, SHOCK_WINDOW)
+    return {"p30": p30, "p365": event_path(event, symbol, YEAR_WINDOW), "relapse": relapse_path(event, symbol, p30)}
+
+
+def attribution(event):
+    """마이크로 사건의 3축 가중치 (저자 정성 판단). 없으면 None"""
+    if event.scale != "micro" or event.attr_political is None:
+        return None
+    return {"political": event.attr_political, "corporate": event.attr_corporate,
+            "macro": event.attr_macro, "rationale": event.attr_rationale}
 
 
 def asset_unit(assets, symbol):

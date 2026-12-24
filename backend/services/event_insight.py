@@ -10,84 +10,21 @@
   마이크로  직접영향 목록의 첫 종목(대표 종목) + 비교군 평균과의 단순 차이
   공모주   공모가 → 첫날 종가, 그 뒤는 첫날 종가 대비
 """
-import json
 import re
 from datetime import timedelta
-from statistics import median
 
-from backend.models import Asset, Event, Return
+from backend.models import Asset
+from backend.services.event_context import build_movers, build_overlaps, build_peers, build_prior, build_reversals
+from backend.services.event_data import (
+    KR, diff_table, entities, is_listing, lead_symbol, listing_base, load_rows, relapse_path,
+)
 from backend.services.event_metrics import SHOCK_WINDOW, YEAR_WINDOW, event_path, load_closes
 from backend.services.event_text import (
-    day_mark, days_text, describe_first_days, describe_path, josa, low_text, pct, went_deeper,
+    day_mark, days_text, describe_first_days, describe_path, josa, low_text, pct,
 )
-from backend.services.return_def import PERIOD_ORDER
-
-CATEGORY_NAMES = {
-    "war": "전쟁/군사", "financial": "금융위기", "pandemic": "팬데믹/재난/기타 위기",
-    "policy": "정책/통화", "industry": "산업/기술",
-    "corporate_scandal": "기업 스캔들", "owner_risk": "오너 리스크",
-    "product_safety": "제품/안전", "labor": "노동/파업",
-    "succession": "승계/지배구조", "listing_event": "상장/IPO",
-    "capital_event": "자본 이벤트",
-}
-
-US, KR = "^GSPC", "^KS11"
-MIN_PEERS = 4        # 같은 유형이 이보다 적으면 순위를 말하지 않는다
-REVERSAL_MIN = 1.0   # D+7·D+180이 둘 다 이만큼(%) 넘게 움직였을 때만 '방향이 뒤집혔다'고 본다
-
-# D+30 상위·하위 목록 대상: 개별주, KOSPI와 거의 같은 지수 ETF, 레버리지·인버스, 채권·해외지수 ETF는 뺀다
-MOVER_CLASSES = ("equity_index", "commodity", "currency", "sector_etf", "thematic_etf",
-                 "etf_kr_sector", "etf_kr_theme")
-REVERSAL_ASSETS = (US, "^IXIC", KR, "^N225", "CL=F", "GC=F", "DX-Y.NYB", "USDKRW=X")
 
 
-# ── 사건 하나에 필요한 재료 ───────────────────────────────
-
-def load_rows(db, event_id):
-    """사건의 수익률 행을 {심볼: {시점: Return}}으로"""
-    table = {}
-    for r in db.query(Return).filter(Return.event_id == event_id).order_by(Return.symbol):
-        table.setdefault(r.symbol, {})[r.period] = r
-    return table
-
-
-def entities(event):
-    """(직접영향 심볼 목록, 비교군 심볼 목록)"""
-    return (json.loads(event.affected_entities) if event.affected_entities else [],
-            json.loads(event.comparable_universe) if event.comparable_universe else [])
-
-
-def lead_symbol(event):
-    """문장의 주어가 되는 대표 자산: 매크로 = S&P 500, 마이크로 = 직접영향 첫 종목"""
-    if event.scale == "micro":
-        affected, _ = entities(event)
-        return affected[0] if affected else KR
-    return US
-
-
-def is_listing(event):
-    """상장 사건인가 (공모가 → 첫날 종가 구조로 읽는다)"""
-    return event.category == "listing_event"
-
-
-def group_mean(rows, symbols, period):
-    """심볼들의 같은 시점 % 변화 단순 평균. 한 종목이라도 공모가 기준(ipo_price)이면 비교할 수 없어 None"""
-    found = [rows[s][period] for s in symbols if s in rows and period in rows[s]]
-    found = [r for r in found if r.unit == "pct"]
-    if not found or any(r.base_kind == "ipo_price" for r in found):
-        return None
-    return sum(float(r.return_pct) for r in found) / len(found)
-
-
-def diff_table(event, rows):
-    """비교군 대비 차이 = 직접영향 평균 − 비교군 평균 (단순 차, 베타 미조정). 값이 하나도 없으면 None"""
-    affected, comparable = entities(event)
-    result = []
-    for p in PERIOD_ORDER:
-        a, c = group_mean(rows, affected, p), group_mean(rows, comparable, p)
-        result.append({"period": p, "affected": a, "comparable": c,
-                       "diff": a - c if a is not None and c is not None else None})
-    return result if any(r["diff"] is not None for r in result) else None
+BIG_GAP = 10.0       # 비교군과의 차이가 이만큼(%p) 이상이면 두 평균값을 함께 적는다
 
 
 # ── 결론 문장 ─────────────────────────────────────────────
@@ -121,30 +58,39 @@ def _subject_sentence(event, symbol, name, rows):
         return f"{topic} {_no_price_text(symbol, event.anchor)}."
     first = describe_first_days(rows.get(symbol, {}), event.anchor,
                                 always_next=symbol == KR or reacts_next_day(event))
-    path = describe_path(p30, p365, event.anchor, _d30(rows, symbol))
+    path = describe_path(p30, p365, event.anchor, _d30(rows, symbol), relapse=relapse_path(event, symbol, p30))
     return f"{topic} {first + ', ' if first else ''}{path}."
 
 
 def _diff_sentence(event, rows, names):
-    """'직접영향 평균은 비교군 평균보다 당일 …%p 낮았고 …' 문장. 비교군 값이 없으면 None"""
+    """'직접영향 평균은 비교군 평균보다 당일 …%p 낮았고 …' 문장. 비교군 값이 없으면 None
+
+    차이가 BIG_GAP 이상이면 두 평균을 함께 적는다 — 비교군이 크게 움직여 생긴 차이일 수 있어서다.
+    """
     table = {r["period"]: r for r in diff_table(event, rows) or []}
     affected, comparable = entities(event)
     lead_row = rows.get(affected[0], {}).get("D0") if affected else None
     first_day = "당일" if lead_row is not None and lead_row.date_end == event.anchor else "첫 거래일"
-    parts = []
+    measured = [s for s in affected if s in rows]
+    comps = [names.get(s, s) for s in comparable if s in rows]
+    mine = "직접영향 평균" if len(measured) > 1 else names.get(affected[0], affected[0]) if affected else ""
+    theirs = "비교군 평균" if len(comps) > 1 else "비교군"
+    parts, levels = [], []
     for period, label in (("D0", first_day), ("D+30", "30일째")):
-        diff = table.get(period, {}).get("diff")
+        row = table.get(period, {})
+        diff = row.get("diff")
         if diff is not None:
             size = f"{abs(diff):.1f}"
             parts.append(f"{label} 같았" if size == "0.0" else
                          f"{label} {size}%p {'높았' if diff > 0 else '낮았'}")
+            if abs(diff) >= BIG_GAP:
+                levels.append(f"{josa(label, '은', '는')} {mine} {pct(row['affected'])}, {theirs} {pct(row['comparable'])}")
     if not parts:
         return None
-    measured = [s for s in affected if s in rows]
     subject = f"직접영향 {len(measured)}종목 평균은 " if len(measured) > 1 else ""
-    comps = "·".join(names.get(s, s) for s in comparable if s in rows)
-    average = " 평균" if comps.count("·") else ""
-    return f"{subject}비교군({comps}){average}보다 {'고 '.join(parts)}다."
+    average = " 평균" if len(comps) > 1 else ""
+    detail = f" {', '.join(levels)}였다." if levels else ""
+    return f"{subject}비교군({'·'.join(comps)}){average}보다 {'고 '.join(parts)}다.{detail}"
 
 
 def _listing_sentences(event, symbol, name, rows):
@@ -159,10 +105,9 @@ def _listing_sentences(event, symbol, name, rows):
         first = f"{topic} 공모가 또는 첫날 종가가 미확보다."
     if p30 is None or p365 is None:
         return [first, f"상장 뒤 가격은 {_no_price_text(symbol, event.anchor)}."]
-    base = "첫날 종가"
-    if p30["base_date"] != event.anchor:
-        base = f"확보된 첫 종가({p30['base_date']})"
-    return [first, f"그 뒤 {describe_path(p30, p365, event.anchor, _d30(rows, symbol), base, '상장')}."]
+    path = describe_path(p30, p365, event.anchor, _d30(rows, symbol), listing_base(event, p30), "상장",
+                         relapse=relapse_path(event, symbol, p30))
+    return [first, f"그 뒤 {path}."]
 
 
 def headline_sentences(event, rows, names):
@@ -195,8 +140,8 @@ def _period_fact(name, row, note=""):
     return _fact(name, v, pct(v), note or str(row.date_end))
 
 
-def _recover_fact(name, p30, p365):
-    """첫 회복까지 걸린 날"""
+def _recover_fact(name, p30, relapse):
+    """첫 회복까지 걸린 날. 그 뒤 다시 뚜렷하게 내려갔으면(relapse) 그 최저와 재회복일을 덧붙인다"""
     if p30 is None:
         return _fact(name, None, "미확보")
     if p30["status"] == "no_loss":
@@ -204,10 +149,15 @@ def _recover_fact(name, p30, p365):
     if p30["status"] == "not_recovered":
         return _fact(name, None, "미회복", f"{p30['data_end']}까지")
     note = str(p30["recover_date"])
-    if went_deeper(p30, p365) and p365["low_date"] > p30["recover_date"]:
-        again = "미회복" if p365["status"] == "not_recovered" else f"D+{p365['days_to_recover']} 재회복"
-        note += f" · 이후 다시 하락, {again}"
+    if relapse:
+        again = "미회복" if relapse["status"] == "not_recovered" else f"D+{relapse['days_to_recover']} 재회복"
+        note += f" · 이후 다시 {low_text(relapse)}, {again}"
     return _fact(name, None, days_text(p30["days_to_recover"]), note)
+
+
+def _holiday_close(event, row, low_path):
+    """목표일이 휴장이라 그 뒤 종가를 쓴 탓에 시점 값이 창 안 최저보다 낮은 행인가 (예: B04의 D+365)"""
+    return row is not None and low_path is not None and float(row.return_pct) < low_path["low_pct"] - 0.05
 
 
 def build_facts(event, rows, names):
@@ -229,97 +179,21 @@ def build_facts(event, rows, names):
             _fact(name, None, "미확보") if p30 is None else
             _fact(name, round(p30["low_pct"], 1), pct(p30["low_pct"]),
                   f"{p30['low_date']} · {day_mark(p30['days_to_low'])}" + ("" if p30["complete"] else " · 30일 미경과")))
-        cards["recover"].append(_recover_fact(name, p30, p365))
+        cards["recover"].append(_recover_fact(name, p30, relapse_path(event, symbol, p30)))
         year = got.get("D+365")
         year_low = "" if p365 is None else f"{'1년' if p365['complete'] else '지금까지'} 최저 {low_text(p365)}"
         target = event.anchor + timedelta(days=YEAR_WINDOW)
         if year is None and p365 is not None and p365["data_end"] < target:
             cards["year"].append(_fact(name, None, "아직", f"{target} 이후 · {year_low}"))
+        elif _holiday_close(event, year, p365):  # '1년 최저'를 나란히 적으면 모순처럼 보여 날짜와 이유를 적는다
+            cards["year"].append(_period_fact(name, year, f"{year.date_end} 종가(D+365 휴장)"))
         else:
             cards["year"].append(_period_fact(name, year, year_low))
     labels = {"day0": "첫 거래일", "low30": "30일 안 최저", "recover": "30일 최저 뒤 첫 회복", "year": "1년 뒤"}
-    base = "상장 종목은 첫날 종가 대비, 첫날만 공모가 대비" if listing else "사건 전 종가 대비"
+    base = "사건 전 종가 대비"
+    if listing:
+        base = f"상장 종목은 {listing_base(event, event_path(event, lead, SHOCK_WINDOW))} 대비, 첫날만 공모가 대비"
     return {"cards": [{"key": k, "label": labels[k], "rows": cards[k]} for k in labels], "base": base}
-
-
-# ── 같은 유형 비교 · 겹친 사건 · 자산 움직임 ─────────────
-
-def build_peers(db, event, names):
-    """같은 유형 안에서 30일 최저가 몇 번째로 깊은지. 값이 있는 사건이 MIN_PEERS 미만이면 순위 없음"""
-    rows, missing = [], 0
-    for other in db.query(Event).filter(Event.category == event.category).order_by(Event.event_date):
-        path = event_path(other, lead_symbol(other), SHOCK_WINDOW)
-        if path is None or not path["complete"]:
-            missing += 1
-            path = None
-        rows.append({"id": other.id, "name": other.name_ko, "slug": other.slug or other.id,
-                     "date": other.event_date, "is_self": other.id == event.id,
-                     "asset": names.get(lead_symbol(other), lead_symbol(other)),
-                     "low_pct": path["low_pct"] if path else None})
-    valued = sorted((r for r in rows if r["low_pct"] is not None), key=lambda r: r["low_pct"])
-    n = len(valued)
-    label = CATEGORY_NAMES.get(event.category, event.category)
-    mine = next((r for r in valued if r["is_self"]), None)
-    result = {"label": label, "n": n, "missing": missing, "rank": None, "median": None,
-              "rows": valued + [r for r in rows if r["low_pct"] is None]}
-    metric = "S&P 500의 30일 최저" if event.scale != "micro" else "대표 종목의 30일 최저"
-    base = "첫날 종가 대비" if is_listing(event) else "사건 전 종가 대비"
-    if n < MIN_PEERS or mine is None:
-        result["text"] = (f"{label} 유형은 값이 있는 사건이 {n}건뿐이라 순위를 매기지 않는다."
-                          if mine else f"{label} 유형 안에서 비교할 이 사건의 30일 최저가 미확보다.")
-        return result
-    deeper = sum(r["low_pct"] < mine["low_pct"] - 1e-9 for r in valued)
-    ties = sum(abs(r["low_pct"] - mine["low_pct"]) <= 1e-9 for r in valued)
-    rank = deeper + 1
-    result.update(rank=rank, median=median(r["low_pct"] for r in valued))
-    place = "가장 깊다" if rank == 1 else "가장 얕다" if deeper + ties == n else f"{rank}번째로 깊다"
-    if ties > 1:
-        place += f"(동률 {ties}건)"
-    result["text"] = (f"{label} {n}건 가운데 {josa(metric, '이', '가')} {place} "
-                      f"({pct(mine['low_pct'])}, 유형 중앙값 {pct(result['median'])}, {base}).")
-    return result
-
-
-def build_overlaps(db, event):
-    """anchor 다음 날부터 365일 안에 시작된 다른 사건. 마이크로는 직접영향 종목이 겹치는 기업 사건도 포함"""
-    mine = set(entities(event)[0])
-    found = []
-    for other in db.query(Event).filter(Event.id != event.id):
-        days = (other.anchor - event.anchor).days
-        if not 0 <= days <= YEAR_WINDOW:
-            continue
-        shared = mine & set(entities(other)[0])
-        if other.scale == "micro" and not shared:
-            continue
-        found.append({"id": other.id, "name": other.name_ko, "slug": other.slug or other.id,
-                      "days": days, "in_shock": days <= SHOCK_WINDOW, "shared": sorted(shared)})
-    return sorted(found, key=lambda o: (o["days"], o["id"]))
-
-
-def build_movers(rows, assets, period="D+30", top=3):
-    """D+30에 가장 크게 오른·내린 자산. 대상 자산군은 MOVER_CLASSES, % 단위만"""
-    values = [{"symbol": s, "name": assets[s].name_ko, "value": float(got[period].return_pct)}
-              for s, got in rows.items()
-              if period in got and got[period].unit == "pct"
-              and s in assets and assets[s].asset_class in MOVER_CLASSES]
-    values.sort(key=lambda v: v["value"])
-    return {"n": len(values),
-            "up": [v for v in reversed(values) if v["value"] > 0][:top],
-            "down": [v for v in values if v["value"] < 0][:top]}
-
-
-def build_reversals(event, rows, names):
-    """D+7과 D+180의 부호가 반대인 핵심 자산 (둘 다 REVERSAL_MIN% 넘게 움직인 경우만)"""
-    symbols = (lead_symbol(event), KR) if event.scale == "micro" else REVERSAL_ASSETS
-    found = []
-    for s in dict.fromkeys(symbols):
-        got = rows.get(s, {})
-        if "D+7" not in got or "D+180" not in got:
-            continue
-        week, half = float(got["D+7"].return_pct), float(got["D+180"].return_pct)
-        if week * half < 0 and min(abs(week), abs(half)) >= REVERSAL_MIN:
-            found.append({"symbol": s, "name": names.get(s, s), "d7": week, "d180": half})
-    return found
 
 
 def build_notes(event, rows, names):
@@ -334,11 +208,12 @@ def build_notes(event, rows, names):
         notes.append("사건일 장 마감 뒤(또는 결과가 나오기 전)라 D0는 사건 전 움직임이고, 첫 반응은 D+1에 나타난다.")
     lead = lead_symbol(event)
     for s in dict.fromkeys((lead, KR)):
-        row, path = rows.get(s, {}).get("D+30"), event_path(event, s, SHOCK_WINDOW)
-        if row is None or path is None or float(row.return_pct) >= path["low_pct"] - 0.05:
-            continue
-        notes.append(f"{names.get(s, s)}의 D+30 값({pct(row.return_pct)})은 D+30이 휴장이어서 "
-                     f"{row.date_end}(D+{(row.date_end - event.anchor).days}) 종가다. 그래서 30일 안 최저보다 낮다.")
+        for period, window, label in (("D+30", SHOCK_WINDOW, "30일"), ("D+365", YEAR_WINDOW, "1년")):
+            row, path = rows.get(s, {}).get(period), event_path(event, s, window)
+            if _holiday_close(event, row, path):
+                notes.append(f"{names.get(s, s)}의 {period} 값({pct(row.return_pct)})은 {josa(period, '이', '가')} 휴장이어서 "
+                             f"{row.date_end}(D+{(row.date_end - event.anchor).days}) 종가다. "
+                             f"그래서 {label} 안 최저 {low_text(path)}보다 낮다.")
     path = event_path(event, lead, SHOCK_WINDOW)
     if path and path["base_kind"] == "listing_close" and path["base_date"] != event.anchor:
         notes.append(f"{names.get(lead, lead)} 가격 자료는 상장 {(path['base_date'] - event.anchor).days}일 뒤인 "
@@ -363,5 +238,6 @@ def build_insight(db, event):
         "movers": build_movers(rows, assets) if event.scale != "micro" else None,
         "reversals": build_reversals(event, rows, names),
         "overlaps": build_overlaps(db, event),
+        "prior": build_prior(db, event),
         "notes": build_notes(event, rows, names),
     }

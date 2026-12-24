@@ -1,12 +1,12 @@
-{# 사건 설명 + 접힌 요약(무슨 일·배경·해석) + 저자 정성 가중치 #}
-<p class="event-desc">{{ event.description_ko|replace('**', '') }}</p>
+{# 사건 설명 + 접힌 요약(무슨 일·배경·해석) + 저자 정성 가중치. 손으로 쓴 글은 계산값과 구분되게 표시한다 #}
+<p class="event-desc"><span class="tag">손으로 쓴 설명 · 저자 검토 전</span> {{ event.description_ko|replace('**', '') }}</p>
 
 {% if summary %}
 <details class="event-summary">
     <summary>사건 요약과 해석 보기</summary>
     <dl>
         <dt>무슨 일</dt><dd>{{ summary.what }}</dd>
-        <dt>배경</dt><dd>{{ summary.why }}</dd>
+        <dt>배경 <span class="tag">저자 해석 포함</span></dt><dd>{{ summary.why }}</dd>
         {% if summary.duration and summary.duration.milestones %}
         <dt>전개</dt>
         <dd>{% for m in summary.duration.milestones %}{{ m.date }} {{ m.label }}{% if not loop.last %} → {% endif %}{% endfor %}</dd>

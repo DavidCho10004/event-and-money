@@ -46,8 +46,9 @@ def low_text(path):
 def describe_first_days(rows, anchor, always_next=False):
     """첫 거래일(필요하면 다음 거래일까지)의 움직임. D0가 없으면 None
 
-    다음 거래일은 KOSPI처럼 첫 반응이 D+1에 나올 수 있는 시장이면 항상(always_next),
-    아니면 D0와 뚜렷하게 다를 때(2%p 이상, 또는 부호가 바뀌며 1%p 이상)만 적는다.
+    KOSPI처럼 첫 반응이 D+1에 나올 수 있으면(always_next) 다음 거래일까지의 값을 먼저 적고 당일은 괄호에 둔다 —
+    한국 장 마감 뒤 터진 해외 사건에서 사건 전 움직임인 D0가 반응처럼 읽히지 않게 하기 위해서다.
+    그 밖에는 D0와 뚜렷하게 다를 때(2%p 이상, 또는 부호가 바뀌며 1%p 이상)만 다음 거래일을 덧붙인다.
     """
     d0, d1 = rows.get("D0"), rows.get("D+1")
     if d0 is None:
@@ -58,29 +59,33 @@ def describe_first_days(rows, anchor, always_next=False):
     if d1 is not None and d1.date_end != d0.date_end:
         v1 = float(d1.return_pct)
         gap = abs(v1 - v0)
-        if always_next or gap >= 2 or (v0 * v1 < 0 and gap >= 1):
+        if always_next:
+            return f"다음 거래일까지 {pct(v1)}({text})"
+        if gap >= 2 or (v0 * v1 < 0 and gap >= 1):
             text += f", 다음 거래일까지 {pct(v1)}"
     return text
 
 
-def _later_low(p365, anchor):
-    """30일 뒤에 더 깊어진 최저점을 말하는 절 ('~다'로 끝남)"""
-    low, unrecovered = low_text(p365), p365["status"] == "not_recovered"
-    if p365["complete"]:
+def _later_low(path, anchor, again=False):
+    """뒤늦게 나온 최저점을 말하는 절 ('~다'로 끝남). again = 한 번 회복한 뒤 다시 내려간 경우"""
+    low, unrecovered = low_text(path), path["status"] == "not_recovered"
+    if path["complete"]:
+        when = "1년 안에 다시" if again else "1년 안에는"
         if unrecovered:
-            return f"1년 안에는 {low}까지 내려갔고 데이터 마지막 날({p365['data_end']})까지 회복하지 못했다"
-        return f"1년 안에는 {low}까지 내려갔다"
-    passed = f"{p365['data_end']}, D+{(p365['data_end'] - anchor).days}"
+            return f"{when} {low}까지 내려갔고 데이터 마지막 날({path['data_end']})까지 회복하지 못했다"
+        return f"{when} {low}까지 내려갔다"
+    passed = f"{path['data_end']}, D+{(path['data_end'] - anchor).days}"
     if unrecovered:
-        return f"그 뒤 {low}까지 내려가 데이터 마지막 날({passed})까지 회복하지 못했다"
+        return f"그 뒤 {'다시 ' if again else ''}{low}까지 내려가 데이터 마지막 날({passed})까지 회복하지 못했다"
     return f"그 뒤 데이터 마지막 날({passed})까지의 최저는 {low}다"
 
 
-def describe_path(p30, p365, anchor, d30=None, base="사건 전 종가", since="사건"):
+def describe_path(p30, p365, anchor, d30=None, base="사건 전 종가", since="사건", relapse=None):
     """30일 창과 1년 창의 경로를 문장 뒷부분으로 ('~다'로 끝남, 마침표 없음)
 
-    1년 창의 최저가 30일 창보다 DEEPER_GAP 이상 낮으면 반드시 함께 적는다 —
-    '며칠 만에 회복'만 적으면 뒤이은 하락을 가리게 되기 때문이다.
+    1년 창의 최저가 30일 창보다 DEEPER_GAP 이상 낮거나, 회복한 뒤 다시 뚜렷하게 내려갔으면
+    (relapse = event_data.relapse_path 결과) 반드시 함께 적는다 — '며칠 만에 회복'만 적으면
+    뒤이은 하락을 가리게 되기 때문이다.
     d30은 D+30 변화율(%). 하락이 없었던 사건에서만 '30일째 얼마'로 쓴다.
     """
     if not p30["complete"]:
@@ -100,13 +105,13 @@ def describe_path(p30, p365, anchor, d30=None, base="사건 전 종가", since="
         recovered = f"{since} {days_text(p30['days_to_recover'])} 뒤 {josa(base, '을', '를')} 회복했"
         drop = ("첫날이 30일 안 최저였고" if p30["days_to_low"] == 0
                 else f"30일 안 최저 {low_text(p30)}까지 내렸다가")
-        if not deeper:
-            return f"{drop} {recovered}다"
-        if p30["recover_date"] < p365["low_date"]:
-            return f"{drop} {recovered}지만, {_later_low(p365, anchor)}"
+        tail = f"지만, {_later_low(relapse, anchor, again=True)}" if relapse else "다"
+        # 1년 최저가 회복보다 먼저면 아래에서 두 최저를 나란히 적고, 회복 뒤면 tail이 그 최저를 말한다
+        if not deeper or p30["recover_date"] < p365["low_date"]:
+            return f"{drop} {recovered}{tail}"
     lows = f"30일 안 최저는 {low_text(p30)}"
     if deeper:
         lows += f", {'1년 안' if p365['complete'] else '지금까지'} 최저는 {low_text(p365)}"
     if p30["status"] == "recovered":
-        return f"{lows}였고 {recovered}다"
+        return f"{lows}였고 {recovered}{tail}"
     return f"{lows}였고 데이터 마지막 날({p30['data_end']})까지 {josa(base, '을', '를')} 회복하지 못했다"

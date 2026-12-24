@@ -4,29 +4,27 @@ Event & Money — FastAPI 웹 서버
 실행: python -m backend.main
 접속: http://localhost:8000
 """
-import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from datetime import timedelta
-
 from fastapi import FastAPI, Request, Query, Depends
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from backend.db.database import get_db
-from backend.models import Event, Asset, Price, Return
+from backend.models import Event, Asset, Return
 from backend.services import return_def
 from backend.services.return_def import PERIOD_ORDER
 from backend.services.hypothesis import run_all as run_hypotheses
 from backend.services.supply_demand import get_supply_demand
 from backend.services.buy_review import get_buy_review, get_stock_detail
 from backend.services.backtest_view import get_backtest_view
+from backend.routers.compare import router as compare_router
 from backend.routers.events import router as events_router
 
 app = FastAPI(title="Event & Money")
@@ -36,7 +34,8 @@ OUTPUTS_DIR = Path(__file__).parent.parent / "outputs"
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 app.state.templates = templates           # 라우터 모듈이 같은 템플릿 환경을 쓴다
-app.include_router(events_router)         # 사건 상세·비교·차트 API·OG 이미지
+app.include_router(events_router)         # 사건 상세·차트 API·OG 이미지
+app.include_router(compare_router)        # 두 사건 비교
 # 수익률 표 공통 표기 — 단위별 포맷·휴장 표시·정의 문구 (정의: backend/services/return_def.py)
 templates.env.globals.update(
     format_value=return_def.format_value,

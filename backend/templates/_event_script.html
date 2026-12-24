@@ -241,11 +241,12 @@ document.addEventListener("keydown", function(e) {
 const PATH_COLORS = { "^GSPC": "#6a4fc3", "^KS11": "#c26a00", "CL=F": "#0e8a6d" };
 const AFFECTED_COLORS = ["#6a4fc3", "#c26a00", "#0e8a6d"];   // 빨강·파랑은 상승·하락 표시에만 쓴다
 const COMPARABLE_COLORS = ["#7f8792", "#a7adb6", "#5d6570", "#c0c5cc"];
-// 점 모양: ▼ 30일 최저, ● 첫 회복, ▽ 1년 최저
+// 점 모양: ▼ 30일 최저, ● 첫 회복, ▽ 1년 최저 또는 회복 뒤 다시 내린 최저
 const MARKS = {
     low30: { pointStyle: "triangle", rotation: 180, hollow: false },
     recover: { pointStyle: "circle", rotation: 0, hollow: false },
     low365: { pointStyle: "triangle", rotation: 180, hollow: true },
+    relapse: { pointStyle: "triangle", rotation: 180, hollow: true },
 };
 
 function dayLabel(d) { return `D${d > 0 ? '+' : ''}${d}`; }

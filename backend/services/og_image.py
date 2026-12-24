@@ -15,7 +15,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from backend.services.event_insight import CATEGORY_NAMES
+from backend.services.event_data import CATEGORY_NAMES
 
 FONTS_DIR = Path(__file__).resolve().parent.parent / "static" / "fonts"
 FONT_BOLD = FONTS_DIR / "Pretendard-Bold.otf"

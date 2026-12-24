@@ -1,5 +1,5 @@
 """
-사건 관련 라우트 — 상세, 경로 차트 API, 가격 API, OG 이미지, 두 사건 비교.
+사건 관련 라우트 — 상세, 경로 차트 API, 가격 API, OG 이미지. (두 사건 비교는 routers/compare.py)
 
 계산은 backend/services(event_insight·event_view)가 하고 여기서는 요청을 받아 화면에 넘긴다.
 템플릿 환경은 main.py가 app.state.templates에 넣어 둔 것을 함께 쓴다.
@@ -8,21 +8,20 @@ import json
 from datetime import timedelta
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from backend.db.database import get_db
 from backend.models import Asset, Event, Price
 from backend.services import return_def
-from backend.services.event_insight import (
-    CATEGORY_NAMES, KR, US, build_insight, diff_table, entities, is_listing, lead_symbol, load_rows,
+from backend.services.event_data import (
+    CATEGORY_NAMES, KR, US, diff_table, entities, is_listing, lead_symbol, listing_base, load_rows, relapse_path,
 )
+from backend.services.event_insight import build_insight
 from backend.services.event_metrics import SHOCK_WINDOW, YEAR_WINDOW, event_path
-from backend.services.event_text import day_mark, days_text, went_deeper
-from backend.services.event_view import (
-    asset_unit, build_returns_view, common_assets, format_gap, missing_reason, path_summary,
-)
+from backend.services.event_text import went_deeper
+from backend.services.event_view import attribution, build_returns_view, format_gap, missing_reason
 from backend.services.return_def import PERIOD_ORDER
 
 router = APIRouter()
@@ -31,8 +30,6 @@ router = APIRouter()
 PRE_EVENT_COUNT = 3
 # 매크로 경로 차트에 겹쳐 그릴 자산
 PATH_SYMBOLS = (US, KR, "CL=F")
-# 비교 화면에서 고를 수 있는 시점
-COMPARE_PERIODS = [p for p in PERIOD_ORDER if not p.startswith("D-")]
 
 EVENTS_JSON = Path(__file__).resolve().parent.parent.parent / "data" / "events.json"
 
@@ -45,11 +42,7 @@ def _load_summaries():
 
 SUMMARIES = _load_summaries()
 
-# 차트에서 기준가 종류별로 보여줄 설명
-BASE_CAPTIONS = {
-    "prev_close": "사건 전일 종가 = 0%",
-    "listing_close": "상장 첫날 종가 = 0% (상장 전 가격 없음)",
-}
+PREV_CLOSE_CAPTION = "사건 전일 종가 = 0%"
 
 
 def _find_event(db, key):
@@ -91,14 +84,6 @@ def _diff_rows(event, rows):
     return table
 
 
-def _attribution(event):
-    """마이크로 사건의 3축 가중치 (저자 정성 판단). 없으면 None"""
-    if event.scale != "micro" or event.attr_political is None:
-        return None
-    return {"political": event.attr_political, "corporate": event.attr_corporate,
-            "macro": event.attr_macro, "rationale": event.attr_rationale}
-
-
 @router.get("/event/{key}", response_class=HTMLResponse)
 def event_detail(request: Request, key: str, db: Session = Depends(get_db)):
     """사건 상세. key는 slug(권장) 또는 ID(하위호환). ID 접근 시 slug로 301 리다이렉트."""
@@ -124,16 +109,17 @@ def event_detail(request: Request, key: str, db: Session = Depends(get_db)):
         "pre_event_count": PRE_EVENT_COUNT,
         "category_names": CATEGORY_NAMES,
         "summary": SUMMARIES.get(event.id),
-        "attribution": _attribution(event),
+        "attribution": attribution(event),
         "anchor": event.anchor,
         "base_dates": _base_dates(event, insight),
         "is_listing": is_listing(event),
+        "listing_base": listing_base(event, event_path(event, lead_symbol(event), SHOCK_WINDOW)),
         "has_listing_base": any(r.base_kind != "prev_close" for got in rows.values() for r in got.values()),
     })
 
 
 def _path_markers(event, symbol, window):
-    """경로 차트에 찍을 점: 30일 최저, 그 뒤 첫 회복, (더 깊어졌다면) 창 안 최저. 창 밖의 날짜는 뺀다"""
+    """경로 차트에 찍을 점: 30일 최저, 그 뒤 첫 회복, (더 깊어졌다면) 1년 최저, 회복 뒤 다시 내린 최저. 창 밖은 뺀다"""
     p30, p365 = event_path(event, symbol, SHOCK_WINDOW), event_path(event, symbol, YEAR_WINDOW)
     if p30 is None or p365 is None or p30["status"] == "no_loss":
         marks = []
@@ -143,6 +129,9 @@ def _path_markers(event, symbol, window):
             marks.append(("recover", "첫 회복", p30["recover_date"]))
     if p30 and p365 and went_deeper(p30, p365):
         marks.append(("low365", "1년 안 최저" if p365["complete"] else "지금까지 최저", p365["low_date"]))
+    relapse = relapse_path(event, symbol, p30)
+    if relapse and relapse["low_date"] not in [d for _, _, d in marks]:
+        marks.append(("relapse", "회복 뒤 다시 내린 최저", relapse["low_date"]))
     last = event.anchor + timedelta(days=window)
     return [{"kind": k, "label": label, "date": str(d)} for k, label, d in marks if d <= last]
 
@@ -202,7 +191,7 @@ def api_timeline(event_id: str, db: Session = Depends(get_db)):
         "event_id": event_id,
         "event_date": str(event.event_date),
         "anchor": str(anchor),
-        "base_caption": BASE_CAPTIONS["prev_close"],
+        "base_caption": PREV_CLOSE_CAPTION,
         "announce_date": str(event.announce_date) if event.announce_date else None,
         "series": series,
     })
@@ -231,6 +220,11 @@ def api_prices(event_id: str, symbol: str, db: Session = Depends(get_db)):
     base_price = float(base.adj_close)
     unit = return_def.unit_for(asset.asset_class if asset else None)
 
+    caption = PREV_CLOSE_CAPTION
+    if base_kind == "listing_close":
+        first = "상장 첫날 종가" if base.trade_date == anchor else f"확보된 첫 종가({base.trade_date})"
+        caption = f"{first} = 0% (상장 전 가격 없음)"
+
     def change(price):
         """기준가 대비 변화량. 계산 불가면 None (차트에서 빈 칸)"""
         v = return_def.calc_change(base_price, float(price), unit)
@@ -250,7 +244,7 @@ def api_prices(event_id: str, symbol: str, db: Session = Depends(get_db)):
         "base_price": round(base_price, 2),
         "base_date": str(base.trade_date),
         "base_kind": base_kind,
-        "base_caption": BASE_CAPTIONS[base_kind].replace("0%", "0" if unit != "pct" else "0%"),
+        "base_caption": caption.replace("0%", "0" if unit != "pct" else "0%"),
         "anchor": str(anchor),
     })
 
@@ -266,72 +260,3 @@ def og_image(key: str, db: Session = Depends(get_db)):
     png = render_event_og(event, build_insight(db, event))
     return Response(content=png, media_type="image/png",
                     headers={"Cache-Control": "public, max-age=1800"})
-
-
-def _compare_side(db, event_id, assets, override_symbol=None):
-    """비교 화면 한쪽의 재료: 사건, 대표 자산, 수익률 행, 경로, 결론 문장. 사건이 없으면 None"""
-    event = db.query(Event).filter(Event.id == event_id).first()
-    if not event:
-        return None
-    rows = load_rows(db, event.id)
-    # 대표 자산: 고른 것 → 직접영향 첫 종목 또는 S&P 500 → KOSPI → 값이 있는 첫 자산
-    candidates = (override_symbol, lead_symbol(event), KR, *rows)
-    symbol = next((s for s in candidates if s in rows), None)
-    unit = asset_unit(assets, symbol)
-    return {
-        "event": event,
-        "rows": rows,
-        "symbol": symbol,
-        "asset_name": assets[symbol].name_ko if symbol in assets else (symbol or ""),
-        "unit": unit,
-        "periods_data": rows.get(symbol, {}),
-        "path": path_summary(event, symbol, unit) if symbol else None,
-        "has_listing_base": any(r.base_kind != "prev_close" for r in rows.get(symbol, {}).values()),
-        "attribution": _attribution(event),
-        "available": sorted(((s, assets[s].name_ko) for s in rows if s in assets), key=lambda x: x[1]),
-        "insight": build_insight(db, event),
-    }
-
-
-@router.get("/compare", response_class=HTMLResponse)
-def compare(request: Request,
-            a: str = Query(None), b: str = Query(None),
-            sa: str = Query(None), sb: str = Query(None),
-            p: str = Query("D+30"),
-            db: Session = Depends(get_db)):
-    """두 사건 비교. a, b = 사건 ID / sa, sb = 각 사건의 대표 자산 / p = 공통 자산 표의 시점"""
-    events_all = db.query(Event).order_by(Event.event_date.desc()).all()
-    assets = {x.symbol: x for x in db.query(Asset).all()}
-    period = p if p in COMPARE_PERIODS else "D+30"
-
-    side_a = _compare_side(db, a, assets, sa) if a else None
-    side_b = _compare_side(db, b, assets, sb) if b else None
-    common, gaps = None, {}
-    if side_a and side_b:
-        common = common_assets(side_a["rows"], side_b["rows"], assets, period,
-                               first=(side_a["symbol"], side_b["symbol"]))
-        # 대표 자산끼리의 차이는 단위가 같고 둘 다 공모가 기준이 아닐 때만 낸다
-        for name in PERIOD_ORDER:
-            ra, rb = side_a["periods_data"].get(name), side_b["periods_data"].get(name)
-            if ra and rb and ra.unit == rb.unit and (ra.base_kind == "ipo_price") == (rb.base_kind == "ipo_price"):
-                gaps[name] = float(ra.return_pct) - float(rb.return_pct)
-
-    return request.app.state.templates.TemplateResponse("compare.html", {
-        "request": request,
-        "events_macro": [e for e in events_all if (e.scale or "macro") == "macro"],
-        "events_micro": [e for e in events_all if e.scale == "micro"],
-        "side_a": side_a,
-        "side_b": side_b,
-        "a": a, "b": b,
-        "gaps": gaps,
-        "common": common,
-        "period": period,
-        "compare_periods": COMPARE_PERIODS,
-        "format_gap": format_gap,
-        "missing_reason": missing_reason,
-        "day_mark": day_mark,
-        "days_text": days_text,
-        "periods": PERIOD_ORDER,
-        "pre_event_count": PRE_EVENT_COUNT,
-        "category_names": CATEGORY_NAMES,
-    })

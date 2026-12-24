@@ -23,7 +23,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend.db.database import SessionLocal
 from backend.models import Asset, Event
-from backend.services.event_insight import CATEGORY_NAMES, KR, build_insight, diff_table, is_listing, load_rows
+from backend.services.event_data import CATEGORY_NAMES, KR, diff_table, is_listing, load_rows
+from backend.services.event_insight import build_insight
 from backend.services.event_view import build_returns_view, format_gap, price_spans
 from backend.services.return_def import (
     DEFINITION_NOTE,
@@ -89,6 +90,10 @@ def build_observation(insight):
         lines.append(f"- **겹친 사건**: 1년 수치에는 뒤이어 시작된 {len(insight['overlaps'])}건의 영향이 섞여 있다 — {overlaps}")
     else:
         lines.append("- **겹친 사건**: 이후 1년 안에 시작된 다른 사건이 이 앱의 목록에는 없다")
+    if insight["prior"]:
+        prior = ", ".join(f"{o['id']} {o['name']}({-o['days']}일 전{', 같은 종목' if o['shared'] else ''})" for o in insight["prior"])
+        lines.append(f"- **먼저 시작된 사건**: 이 사건 전 1년 안에 {len(insight['prior'])}건 — {prior}. "
+                     "영향이 이때까지 남아 있었는지는 이 자료로 알 수 없다")
     movers = insight["movers"]
     if movers and (movers["up"] or movers["down"]):
         def listed(items):
@@ -149,6 +154,8 @@ def generate_note(event, insight, rows, assets, data_as_of):
         "## 개요",
         "",
         event.description_ko or "_설명 없음_",
+        "",
+        "_손으로 쓴 설명(저자 검토 전)이다. 아래 '자동 관찰'의 계산값과 어긋나면 계산값을 따른다._",
         "",
     ]
     parts += build_observation(insight)

@@ -7,8 +7,8 @@
     <div id="timelineEmpty" style="display:none; color:#999; font-size:13px; text-align:center; padding:80px 20px;"></div>
 </div>
 <p class="fine">
-    사건 전일 종가 = 0%{% if has_listing_base %}, 상장 종목은 상장 첫날 종가 = 0%{% endif %}.
-    ▼ 30일 안 최저 · ● 첫 회복 · ▽ 그 뒤 더 낮아진 1년 안 최저{% if event.scale == 'micro' %} (대표 종목만){% endif %}
+    사건 전일 종가 = 0%{% if has_listing_base %}, 상장 종목은 {{ listing_base }} = 0%{% endif %}.
+    ▼ 30일 안 최저 · ● 첫 회복{% if event.scale == 'micro' %} (대표 종목만, D+30 뒤의 움직임은 위 결론 문장에){% else %} · ▽ 그 뒤 더 낮아졌거나 회복 뒤 다시 내려간 최저{% endif %}
     <span id="timelineNote"></span>
 </p>
 

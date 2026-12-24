@@ -28,7 +28,7 @@
 {% macro suggestions(side, self_key, other_key, other_id) %}
 {% set items = side.insight.peers.rows|rejectattr('is_self')|rejectattr('id', 'equalto', other_id)|list %}
 {% if items %}
-<p class="suggest"><span class="muted">{{ side.event.name_ko }}와 같은 유형({{ side.insight.peers.label }})</span>
+<p class="suggest"><span class="muted">{{ josa(side.event.name_ko, '과', '와') }} 같은 유형({{ side.insight.peers.label }})</span>
     {% for r in items[:6] %}<a href="/compare?{{ self_key }}={{ side.event.id }}&{{ other_key }}={{ r.id }}">{{ r.name }}</a>{% endfor %}
 </p>
 {% endif %}
@@ -91,10 +91,10 @@
     {% endfor %}
     {% if side_a.path and side_b.path %}
     {% macro low_cell(path) %}{% if path %}<td><span class="{{ rc.value_class(path.low_pct) }}">{{ format_value(path.low_pct) }}</span><br><span class="muted">{{ path.low_date }} · {{ day_mark(path.days_to_low) }}{% if not path.complete %} · 진행 중{% endif %}</span></td>{% else %}<td class="cell-missing">—</td>{% endif %}{% endmacro %}
-    {% macro recover_cell(path) %}{% if not path %}<td class="cell-missing">—</td>{% elif path.status == 'no_loss' %}<td>하락 없음</td>{% elif path.status == 'not_recovered' %}<td>미회복<br><span class="muted">{{ path.data_end }}까지</span></td>{% else %}<td>{{ days_text(path.days_to_recover) }}<br><span class="muted">{{ path.recover_date }}</span></td>{% endif %}{% endmacro %}
+    {% macro recover_cell(path, relapse) %}{% if not path %}<td class="cell-missing">—</td>{% elif path.status == 'no_loss' %}<td>하락 없음</td>{% elif path.status == 'not_recovered' %}<td>미회복<br><span class="muted">{{ path.data_end }}까지</span></td>{% else %}<td>{{ days_text(path.days_to_recover) }}<br><span class="muted">{{ path.recover_date }}{% if relapse %}<br>이후 다시 {{ low_text(relapse) }}{% endif %}</span></td>{% endif %}{% endmacro %}
     {% macro gap_cell(x, y) %}{% if x and y and x.complete and y.complete %}<td class="{{ rc.value_class(x.low_pct - y.low_pct) }}">{{ format_gap(x.low_pct - y.low_pct) }}</td>{% else %}<td class="cell-missing">—</td>{% endif %}{% endmacro %}
     <tr class="path-row first"><td>30일 안 최저</td>{{ low_cell(side_a.path.p30) }}{{ low_cell(side_b.path.p30) }}{{ gap_cell(side_a.path.p30, side_b.path.p30) }}</tr>
-    <tr class="path-row"><td>그 뒤 첫 회복</td>{{ recover_cell(side_a.path.p30) }}{{ recover_cell(side_b.path.p30) }}<td class="cell-missing"></td></tr>
+    <tr class="path-row"><td>그 뒤 첫 회복</td>{{ recover_cell(side_a.path.p30, side_a.path.relapse) }}{{ recover_cell(side_b.path.p30, side_b.path.relapse) }}<td class="cell-missing"></td></tr>
     <tr class="path-row"><td>1년 안 최저</td>{{ low_cell(side_a.path.p365) }}{{ low_cell(side_b.path.p365) }}{{ gap_cell(side_a.path.p365, side_b.path.p365) }}</tr>
     {% endif %}
     </tbody>
@@ -127,7 +127,8 @@
 {% endif %}
 {% endif %}
 <p class="fine">차이는 두 변화량을 뺀 값이다(빨강 = A가 더 높음). 시대와 금리·환율 환경이 다른 두 사건이라 차이의 원인까지 말해 주지는 않는다.
-    30일 최저 = 사건일부터 30일 안 가장 낮은 종가, 1년 최저에는 뒤이은 다른 사건의 영향이 섞인다.</p>
+    30일 최저 = 사건일부터 30일 안 가장 낮은 종가, 1년 최저에는 뒤이은 다른 사건의 영향이 섞인다.
+    D+30·D+365가 휴장이면 그다음 거래일 종가를 쓰므로 그 값이 최저보다 낮을 수 있다.</p>
 {{ rc.footnotes(side_a.has_listing_base or side_b.has_listing_base) }}
 
 {% elif a or b %}
