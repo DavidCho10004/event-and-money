@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% import "_return_cell.html" as rc with context %}
+{% block title %}{{ view.asset.name_ko }} 사건별 반응 — Event & Money{% endblock %}
+{% block og_title %}{{ view.asset.name_ko }} — 사건마다 어떻게 움직였나{% endblock %}
+{% block og_description %}{{ view.sentences[0] }}{% endblock %}
+{% block content %}
+{% set a = view.asset %}{% set unit = view.unit %}{% set digits = 0 if unit == 'bp' else 1 %}
+{% set here = "/asset/" ~ (a.symbol|urlencode) %}
+<a href="/assets" class="back">← 자산 목록</a>
+<h1>{{ a.name_ko }} <small>{{ a.symbol }}{% if a.description %} · {{ a.description }}{% endif %}</small></h1>
+
+<div class="answer">
+    <b>{{ view.sentences[0] }}</b>
+    {% for s in view.sentences[1:] %}<p>{{ s }}</p>{% endfor %}
+</div>
+{% if view.leveraged %}
+<p class="warn">이 상품은 지수의 <b>하루</b> 수익률을 2배 또는 −1배로 좇는다. 날마다 다시 맞추기 때문에 오르내림이 반복되면 기초지수의 2배·−1배보다 나빠질 수 있다.
+    시점이 길수록(D+180·D+365) 숫자에 이 구조가 만든 차이가 많이 섞인다.</p>
+{% endif %}
+
+<div class="filter-bar">
+    {% for p in periods %}
+    <a href="{{ here }}?period={{ p|urlencode }}&sort={{ sort }}" class="{% if p == view.period %}active{% endif %}">{{ 'D0 사건 당일' if p == 'D0' else p }}</a>
+    {% endfor %}
+</div>
+
+{% if view.total %}
+<h2>유형별 <small>{{ phrase }}, 사건 전날 종가 대비</small></h2>
+<table class="types">
+    <thead><tr><th>유형</th><th>중앙값</th><th>상승</th><th>가장 낮음 ~ 가장 높음</th></tr></thead>
+    <tbody>
+    {% for t, c in view.by_type.items() %}
+    <tr{% if c and c.small %} class="small-n" title="표본 부족"{% endif %}>
+        <td>{{ type_names[t] }}</td>
+        {% if c %}<td><span class="{{ rc.value_class(c.median|round(digits)) }}">{{ format_value(c.median, unit, digits) }}</span></td>
+        <td>{{ c.up }}/{{ c.n }}건{% if c.small %} <small>표본 부족</small>{% endif %}</td>
+        <td>{{ format_value(c.min, unit, digits) }} ~ {{ format_value(c.max, unit, digits) }}</td>
+        {% else %}<td colspan="3" class="na">미확보</td>{% endif %}
+    </tr>
+    {% endfor %}
+    {% set c = view.total %}
+    <tr class="sum"><td>전체</td><td><span class="{{ rc.value_class(c.median|round(digits)) }}">{{ format_value(c.median, unit, digits) }}</span></td>
+        <td>{{ c.up }}/{{ c.n }}건</td><td>{{ format_value(c.min, unit, digits) }} ~ {{ format_value(c.max, unit, digits) }}</td></tr>
+    </tbody>
+</table>
+
+<h2>사건별 <small>{{ phrase }}</small></h2>
+<div class="filter-bar" style="margin:4px 0;">
+    <a href="{{ here }}?period={{ view.period|urlencode }}&sort=time" class="{% if sort == 'time' %}active{% endif %}">최신순</a>
+    <a href="{{ here }}?period={{ view.period|urlencode }}&sort=value" class="{% if sort == 'value' %}active{% endif %}">값 큰 순</a>
+</div>
+<table class="bars">
+    <thead><tr><th>사건</th><th class="bar-h">{{ view.period }}</th>{% if unit == 'pct' %}<th>30일 최저</th><th>첫 회복</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for x in view.rows %}{% set e = x.event %}{% set p = x.path %}
+    <tr>
+        <td class="name"><a href="/event/{{ e.slug or e.id }}">{{ e.name_ko }}</a>
+            <small>{{ type_names[e.category] }} · {{ e.event_date.strftime('%Y.%m') }}{% if e.anchor != e.event_date %} ({{ e.anchor }} 기준){% endif %}</small></td>
+        <td class="bar-cell" title="{{ rc.cell_title(x.ret) }}">
+            <div class="val {{ rc.value_class(x.value) }}">{{ rc.cell_text(x.ret, digits) }}</div>
+            <div class="track"><i class="zero" style="left:{{ '%.2f'|format(view.zero) }}%"></i><i class="bar {{ 'up' if x.value > 0 else 'down' }}" style="left:{{ '%.2f'|format(x.left) }}%; width:{{ '%.2f'|format(x.width) }}%"></i></div>
+        </td>
+        {% if unit == 'pct' %}
+        {% if p %}<td title="{{ p.low_date }} 종가">{{ format_value(p.low_pct, 'pct', 1) }}</td>
+        <td>{% if p.status == 'recovered' %}<span title="{{ p.recover_date }}">{{ "{:,}".format(p.days_to_recover) }}일</span>{% elif p.status == 'no_loss' %}<small>하락 없음</small>{% else %}<span title="{{ p.data_end }}까지">미회복</span>{% endif %}</td>
+        {% else %}<td class="na">—</td><td class="na">—</td>{% endif %}
+        {% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
+<p class="note">
+    {% if view.missing.before %}<b>빠진 사건 {{ view.missing.before|length }}건</b> — 가격 데이터가 {{ view.first_date or '없어' }}{% if view.first_date %}부터라{% endif %} 계산할 수 없다:
+    {% for e in view.missing.before %}{{ e.name_ko }}({{ e.event_date.year }}){% if not loop.last %}, {% endif %}{% endfor %}.<br>{% endif %}
+    {% if view.missing.after %}<b>아직 값이 없는 사건 {{ view.missing.after|length }}건</b> — 이 자산의 마지막 가격일({{ view.last_date }})이 {{ phrase }}보다 앞선다:
+    {% for e in view.missing.after %}{{ e.name_ko }}({{ e.event_date.year }}){% if not loop.last %}, {% endif %}{% endfor %}.<br>{% endif %}
+    {% if view.missing.gap %}<b>가격 공백 {{ view.missing.gap|length }}건</b>: {% for e in view.missing.gap %}{{ e.name_ko }}({{ e.event_date.year }}){% if not loop.last %}, {% endif %}{% endfor %}.<br>{% endif %}
+    {% if unit == 'pct' %}30일 최저 = 사건 뒤 30일 안 가장 낮은 종가(사건 전날 대비, 고점 대비 낙폭이 아님). 첫 회복 = 그 바닥 뒤 처음 사건 전날 종가 이상으로 마감하기까지의 날 수(미회복은 데이터 마지막 날까지). 30일째가 휴장이면 D+30은 그다음 거래일 값이라 30일 최저보다 낮을 수 있다.
+    {% if a.asset_class == 'currency' %}환율에서 '최저'는 숫자가 가장 낮았던 때일 뿐 충격의 크기가 아니다. 원/달러·엔/달러는 숫자가 낮을수록 원화·엔화 강세다.{% endif %}
+    {% else %}금리와 VIX는 오르는 쪽이 충격일 수도 있어 '최저·회복'을 표시하지 않는다.{% endif %}
+</p>
+
+{% if view.direct %}
+<h2>이 종목이 직접 겪은 한국 기업 사건 {{ view.direct|length }}건</h2>
+<div class="scroll">
+<table class="direct">
+    <thead><tr><th>사건</th>{% for p in periods %}<th>{{ p }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for e in view.direct %}
+    <tr><td class="name"><a href="/event/{{ e.slug or e.id }}">{{ e.name_ko }}</a> <small>{{ e.event_date }}</small></td>
+        {% for p in periods %}{% set r = view.returns.get((e.id, p)) %}<td>{% if r %}<span class="{{ rc.value_class(r.return_pct) }}" title="{{ rc.cell_title(r) }}">{{ rc.cell_text(r, 1) }}</span>{% if r.base_kind == 'ipo_price' %}<sup class="lag-mark">*</sup>{% endif %}{% else %}<span class="na">—</span>{% endif %}</td>{% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+<p class="note">위 유형별·사건별 통계에는 넣지 않았다. * 상장 첫날은 공모가 대비, 그 뒤 시점은 첫날 종가 대비(이 경우 †는 하루만 어긋나도 표시).</p>
+{% endif %}
+{{ rc.footnotes() }}
+
+<style>
+    h1 small, h2 small { font-size: 12px; font-weight: normal; color: #777; }
+    .answer { background: #fff; border: 1px solid #ddd; border-left: 4px solid #1a1a2e; border-radius: 6px; padding: 12px 16px; line-height: 1.7; font-size: 13px; color: #444; }
+    .answer b { font-size: 15px; color: #1a1a2e; } .answer p { margin-top: 4px; }
+    .warn { background: #fff8e6; border: 1px solid #f0d58c; border-radius: 6px; padding: 10px 14px; font-size: 13px; line-height: 1.7; margin-top: 10px; }
+    .note { font-size: 11px; color: #777; line-height: 1.7; margin-top: 8px; }
+    .types { max-width: 640px; } .types td { font-variant-numeric: tabular-nums; }
+    .types .sum td { background: #f4f5f8; border-top: 2px solid #1a1a2e; }
+    .small-n td { opacity: .55; }
+    .na { color: #777; }
+    .bars .name, .direct .name { text-align: left; }
+    .bars .name small { display: block; } .bars small, .direct small, .types small { color: #777; font-size: 11px; }
+    .bars td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .bars td.name { white-space: normal; }
+    .bars { max-width: 900px; } .bars .bar-cell { width: 46%; padding: 4px 10px; }
+    .bar-cell .val { float: left; width: 62px; text-align: right; font-size: 13px; line-height: 14px; }
+    .track { position: relative; height: 10px; margin: 2px 0 2px 74px; }
+    .track .zero { position: absolute; top: -2px; bottom: -2px; width: 1px; background: #999; }
+    .track .bar { position: absolute; top: 0; height: 10px; min-width: 1px; }
+    .track .up { background: #c0392b; border-radius: 0 3px 3px 0; } .track .down { background: #2980b9; border-radius: 3px 0 0 3px; }
+    .scroll { overflow-x: auto; } .direct td, .direct th { white-space: nowrap; } .direct .name { white-space: normal; min-width: 150px; }
+    .lag-mark { color: #777; font-weight: normal; }
+    @media (max-width: 640px) {
+        .bars th, .bars td { padding: 5px 5px; font-size: 12px; } .bars .bar-cell { width: 32%; padding: 4px 6px; }
+        .bar-cell .val { float: none; width: auto; text-align: center; font-size: 12px; } .track { margin: 2px 0; }
+        .bars th { white-space: nowrap; }
+        .types th, .types td { padding: 6px 5px; font-size: 12px; }
+    }
+</style>
+{% endblock %}

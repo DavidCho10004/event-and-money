@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% import "_return_cell.html" as rc with context %}
+{% block title %}자산별 — Event & Money{% endblock %}
+{% block og_title %}자산별 사건 반응 — Event & Money{% endblock %}
+{% block og_description %}자산 하나가 사건마다 어떻게 움직였는지 봅니다{% endblock %}
+{% block content %}
+{% if not_found %}
+<div class="missing">
+    <b>404 — '{{ not_found }}' 자산을 찾을 수 없습니다.</b> 아래 목록에서 골라 주세요.
+</div>
+{% endif %}
+<h1>자산별 사건 반응</h1>
+<p class="lead">자산을 누르면 사건마다 어떻게 움직였는지 볼 수 있다. 숫자는 매크로 사건 30일 뒤, 사건 전날 종가 대비다.</p>
+
+{% macro asset_rows(rows) %}
+<table class="alist">
+    <thead><tr><th>자산</th><th>30일 뒤<br>중앙값</th><th>상승</th><th class="wide">데이터 시작</th></tr></thead>
+    <tbody>
+    {% for r in rows %}{% set c = r.stat %}
+    <tr onclick="location.href='/asset/{{ r.asset.symbol|urlencode }}'">
+        <td class="name"><a href="/asset/{{ r.asset.symbol|urlencode }}">{{ r.asset.name_ko }}</a> <small>{{ r.asset.symbol }}</small></td>
+        {% if c %}<td{% if c.small %} class="small-n"{% endif %}><span class="{{ rc.value_class(c.median|round(0 if c.unit == 'bp' else 1)) }}">{{ format_value(c.median, c.unit, 0 if c.unit == 'bp' else 1) }}</span></td>
+        <td{% if c.small %} class="small-n" title="표본 부족"{% endif %}>{{ c.up }}/{{ c.n }}건</td>
+        {% else %}<td class="na">미확보</td><td class="na">—</td>{% endif %}
+        <td class="wide">{{ r.first_date or '미확보' }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endmacro %}
+
+<div class="jump">{% for g in groups %}<a href="#{{ g.key }}">{{ g.name }} {{ g.rows|length }}</a>{% endfor %}</div>
+{% for g in groups %}
+<h2 id="{{ g.key }}">{{ g.name }}</h2>
+{% if g.key == 'etf_kr_inverse' %}<p class="note">일일 수익률의 2배나 −1배를 좇는 상품이라 며칠만 지나도 기초지수의 2배·−1배와 달라진다. 장기 수치는 상품 구조가 만든 값이 섞여 있다.</p>{% endif %}
+{{ asset_rows(g.rows) }}
+{% endfor %}
+<p class="note">흐린 값은 표본 4건 미만. 금리는 bp, VIX는 pt 변화다. 데이터 시작 전에 일어난 사건은 건수에서 빠진다.</p>
+
+<style>
+    .missing { background: #fff; border: 1px solid #ddd; border-left: 4px solid #e94560; border-radius: 6px; padding: 12px 16px; font-size: 14px; }
+    .lead { font-size: 14px; color: #444; line-height: 1.7; }
+    .note { font-size: 11px; color: #777; line-height: 1.7; }
+    .jump { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 10px 0; }
+    .jump a { font-size: 12px; color: #555; border: 1px solid #ccc; border-radius: 14px; padding: 3px 10px; }
+    h2 { scroll-margin-top: 10px; margin-top: 22px; }
+    .alist { max-width: 760px; table-layout: fixed; }
+    .alist th:nth-child(2) { width: 90px; } .alist th:nth-child(3) { width: 84px; } .alist th:nth-child(4) { width: 110px; }
+    .alist tbody tr { cursor: pointer; }
+    .alist td { font-variant-numeric: tabular-nums; }
+    .alist .name { text-align: left; overflow-wrap: anywhere; } .alist small { color: #777; font-size: 11px; }
+    .small-n { opacity: .5; }
+    .na { color: #777; }
+    @media (max-width: 640px) { .alist .wide { display: none; } }
+</style>
+{% endblock %}

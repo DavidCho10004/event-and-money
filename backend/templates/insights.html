@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% import "_return_cell.html" as rc with context %}
+{% block title %}한눈에 보는 패턴 — Event & Money{% endblock %}
+{% block og_title %}한눈에 보는 패턴 — Event & Money{% endblock %}
+{% block og_description %}매크로 사건 {{ macro_n }}건을 유형별로 묶어 자산 10개가 오른 건수와 중앙값을 비교합니다{% endblock %}
+{% block content %}
+{% macro event_link(e) %}<a href="/event/{{ e.slug or e.id }}">{{ e.name_ko }}</a> <small>{{ e.event_date.year }}</small>{% endmacro %}
+<h1>한눈에 보는 패턴</h1>
+<p class="lead">
+    매크로 사건 {{ macro_n }}건을 유형별로 묶어, 핵심 자산 10개가 <b>{{ phrase }}</b> 사건 전날보다 올랐는지 내렸는지 셌다.
+    칸의 큰 숫자는 중앙값(가운데 값), 작은 글씨는 오른 건수다.
+</p>
+
+<div class="filter-bar">
+    {% for p in periods %}
+    <a href="/insights?period={{ p|urlencode }}" class="{% if p == period %}active{% endif %}">{{ 'D0 사건 당일' if p == 'D0' else p }}</a>
+    {% endfor %}
+</div>
+
+{% macro pattern_cell(c) %}
+{% if not c %}<td class="na">미확보</td>
+{% else %}<td class="{% if c.small %}small-n{% elif c.lean %}lean-{{ c.lean }}{% endif %}"
+    title="{{ c.type_name }} × {{ c.asset }}: 중앙값 {{ format_value(c.median, c.unit) }}, 최소 {{ format_value(c.min, c.unit) }}, 최대 {{ format_value(c.max, c.unit) }}, 부호검정 p={{ '%.3f'|format(c.p) }}">
+    <b class="{{ rc.value_class(c.median|round(0 if c.unit == 'bp' else 1)) }}">{{ format_value(c.median, c.unit, 0 if c.unit == 'bp' else 1) }}</b>
+    <span>상승 {{ c.up }}/{{ c.n }}건</span>{% if c.small %}<span>표본 부족</span>{% endif %}
+</td>{% endif %}
+{% endmacro %}
+<div class="scroll">
+<table class="pattern">
+    <thead><tr>
+        <th class="stick">자산</th>
+        <th>전체<br><small>사건 {{ macro_n }}건</small></th>
+        <th class="base">평소<br><small>상승 비율</small></th>
+        {% for t, name in type_names.items() %}<th>{{ name }}<br><small>사건 {{ type_counts[t] }}건</small></th>{% endfor %}
+    </tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+        <th class="stick"><a href="/asset/{{ r.symbol|urlencode }}?period={{ period|urlencode }}">{{ r.name }}</a></th>
+        {{ pattern_cell(r.total) }}
+        <td class="base">{% if r.baseline %}{{ '%.0f'|format(r.baseline[0] * 100) }}%{% else %}미확보{% endif %}</td>
+        {% for t in type_names %}{{ pattern_cell(r.cells[t]) }}{% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+<p class="note">
+    <span class="key lean-up"></span>4건 이상이고 75% 이상이 상승 <span class="key lean-down"></span>75% 이상이 하락 ·
+    흐린 칸은 표본 {{ min_n }}건 미만 · 칸의 건수가 사건 수보다 적으면 그 자산의 가격 데이터가 사건보다 늦게 시작됐기 때문이다.<br>
+    평소 = 사건과 무관하게 모든 거래일을 '사건일'로 놓고 같은 방식으로 잰 상승 비율. 기간이 길수록 주식은 원래 오른 날이 많으므로 이 값과 견줘 읽어야 한다.
+    {% if period == "D0" %}<br>{{ timezone_note }}{% endif %}
+</p>
+
+{% set types = seen.types %}{% set totals = seen.totals %}
+<h2>표에서 읽을 수 있는 것, 없는 것</h2>
+<div class="box">
+    <p><b>유형별 칸 {{ types.tested }}개 중 75% 이상 쏠린 칸은 {{ types.leaning|length }}개다.</b>
+        방향이 동전 던지기였어도 평균 {{ '%.0f'|format(types.lean_expected) }}개는 이만큼 쏠린다. 한 칸에 사건이 {{ types.n_range[0] }}~{{ types.n_range[1] }}건뿐이라서다.</p>
+    <p><b>그중 부호검정 p&lt;0.05인 칸은 {{ types.hits|length }}개, 우연 기대치는 {{ '%.1f'|format(types.expected) }}개다.</b>
+        {% if types.hits|length == 0 %}유형별 쏠림은 '과거에 이랬다'는 기록이지, 다음에도 그렇다는 근거는 이 표에 없다.
+        {% else %}칸이 많으면 우연히 쏠린 칸이 섞이므로 기대치와 견줘 읽어야 한다.{% endif %}</p>
+    <p><b>유형을 합친 '전체' 열 {{ totals.tested }}개 중에서는 {{ totals.hits|length }}개가 p&lt;0.05다</b>(우연 기대치 {{ '%.1f'|format(totals.expected) }}개).
+        {% for c in totals.hits %}{{ c.asset }} {{ c.n }}건 중 {{ c.up }}건 상승(p={{ '%.3f'|format(c.p) }}){% if not loop.last %}, {% endif %}{% endfor %}{% if totals.hits %}.{% endif %}
+        {% if totals.hits|length > 1 %}같은 사건에서 함께 움직이는 자산들이라 서로 독립된 증거는 아니다.{% endif %}</p>
+</div>
+{% if seen.lines %}
+<p class="note" style="margin-top:12px;">유형별 칸 중 가장 쏠린 순서로 {{ seen.lines|length }}개. 위에서 본 대로 우연히 쏠린 것이 섞여 있다.</p>
+<ul class="lines">
+    {% for l in seen.lines %}
+    <li><b>{{ l.cell.asset }}</b> — {{ l.text }}{% if l.baseline %} <span>평소 상승 비율 {{ '%.0f'|format(l.baseline[0] * 100) }}%</span>{% endif %}</li>
+    {% endfor %}
+</ul>
+{% else %}
+<p>이 시점에는 한쪽으로 75% 이상 쏠린 칸이 없다.</p>
+{% endif %}
+
+<h2>초기 충격 순위 <small>사건 뒤 30일</small></h2>
+<div class="ranks">
+    <section>
+        <h3>S&amp;P 500이 가장 깊이 내려간 사건</h3>
+        <ol>{% for r in ranks.deepest %}
+            <li><span>{{ event_link(r.event) }}</span><b class="negative" title="{{ r.path.low_date }}">{{ format_value(r.path.low_pct, 'pct', 1) }}</b></li>{% endfor %}
+        </ol>
+        <p class="note">가격이 있는 {{ ranks.sp_n }}건 중 {{ ranks.sp_lost_n }}건이 30일 안에 사건 전날 종가 아래로 마감한 적이 있다.</p>
+    </section>
+    <section>
+        <h3>S&amp;P 500의 첫 회복이 가장 늦은 사건</h3>
+        <ol>{% for r in ranks.slowest %}
+            <li><span>{{ event_link(r.event) }}</span><b title="{{ r.path.recover_date or r.path.data_end }}">{% if r.path.status == 'recovered' %}{{ "{:,}".format(r.path.days_to_recover) }}일{% else %}미회복{% endif %}</b></li>{% endfor %}
+        </ol>
+        <p class="note">30일 최저점 뒤 처음 사건 전날 종가 이상으로 마감하기까지. 뒤이은 다른 사건의 영향이 섞인다.</p>
+    </section>
+    <section>
+        <h3>KOSPI가 S&amp;P 500보다 더 깊었던 사건</h3>
+        <ol>{% for r in ranks.kospi_deeper %}
+            <li><span>{{ event_link(r.event) }}</span><b class="pair"><i class="{{ rc.value_class(r.kospi.low_pct) }}">{{ format_value(r.kospi.low_pct, 'pct', 1) }}</i><small>S&amp;P {{ format_value(r.sp.low_pct, 'pct', 1) }}</small></b></li>{% endfor %}
+        </ol>
+        <p class="note">둘 다 가격이 있는 {{ ranks.both_n }}건 중 KOSPI가 더 깊었던 것은 {{ ranks.kospi_deeper_n }}건이다. 순위는 두 최저가의 차이가 큰 순.</p>
+    </section>
+</div>
+{% if overlaps %}
+<p class="note">겹침 주의: {% for a, b, d in overlaps %}{{ a.name_ko }}({{ a.event_date }})와 {{ b.name_ko }}({{ b.event_date }})는 {{ d }}일 차이{% if not loop.last %}, {% endif %}{% endfor %}라 사실상 같은 시장 구간이 두 번 세어진다.</p>
+{% endif %}
+
+<h2>공모주 {{ ipo.rows|length }}건 <small>한국 기업 사건 중 상장</small></h2>
+{% set s = ipo.stats %}
+<p class="lead">
+    공모가보다 첫날 종가가 높았던 것은 {{ s['D0'].n }}건 중 {{ s['D0'].up }}건(중앙값 {{ format_value(s['D0'].median, 'pct', 1) }}).
+    첫날 종가를 기준으로 하면 30일 뒤 더 높았던 것은 {{ s['D+30'].n }}건 중 {{ s['D+30'].up }}건(중앙값 {{ format_value(s['D+30'].median, 'pct', 1) }}),
+    1년 뒤는 {{ s['D+365'].n }}건 중 {{ s['D+365'].up }}건(중앙값 {{ format_value(s['D+365'].median, 'pct', 1) }})이다.
+</p>
+<table class="ipo">
+    <thead><tr><th>종목</th><th>공모가→<br>첫날 종가</th><th>첫날 종가→<br>D+30</th><th>첫날 종가→<br>D+365</th></tr></thead>
+    <tbody>
+    {% for r in ipo.rows %}
+    <tr><td class="name"><a href="/event/{{ r.event.slug or r.event.id }}">{{ r.name }}</a> <small>{{ r.event.event_date }}</small></td>
+        {% for p in ipo.periods %}{% set c = r.cells[p] %}<td>{% if c %}<span class="{{ rc.value_class(c.return_pct) }}" title="{{ rc.cell_title(c) }}">{{ rc.cell_text(c, 1) }}</span>{% else %}<span class="na">미확보</span>{% endif %}</td>{% endfor %}
+    </tr>{% endfor %}
+    </tbody>
+    <tfoot>
+    <tr><td class="name">중앙값</td>{% for p in ipo.periods %}<td><b class="{{ rc.value_class(s[p].median) }}">{{ format_value(s[p].median, 'pct', 1) }}</b></td>{% endfor %}</tr>
+    <tr><td class="name">상승</td>{% for p in ipo.periods %}<td>{{ s[p].up }}/{{ s[p].n }}건</td>{% endfor %}</tr>
+    </tfoot>
+</table>
+<p class="note">화제가 된 상장을 골라 담은 {{ ipo.rows|length }}건이라 공모주 전체를 대표하지 않는다. 공모가로 배정받은 사람과 첫날 종가에 산 사람의 결과가 다르다는 점을 보려는 표다.<br>
+    † = 휴장이나 가격 공백으로 날짜가 어긋난 값(상장 종목은 하루만 어긋나도 표시).{% for name, day in ipo.late %} {{ name }}은 상장일 가격이 없어 {{ day }} 종가를 첫날 종가로 썼다.{% endfor %}</p>
+
+<h2>읽는 법</h2>
+{{ rc.footnotes(true) }}
+
+<style>
+    .lead { font-size: 14px; line-height: 1.7; color: #444; margin: 6px 0; max-width: 860px; }
+    .note { font-size: 11px; color: #777; line-height: 1.7; }
+    h1 + .lead { margin-top: 0; }
+    h2 { margin-top: 28px; }
+    h2 small { font-size: 12px; font-weight: normal; color: #777; }
+    .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .pattern th, .pattern td { padding: 6px 8px; white-space: nowrap; border-color: #e6e6e6; }
+    .pattern thead small { color: #b9bed4; font-size: 11px; }
+    .pattern td b { display: block; font-size: 14px; font-variant-numeric: tabular-nums; }
+    .pattern td span { display: block; font-size: 11px; color: #666; }
+    .pattern .stick { position: sticky; left: 0; z-index: 1; text-align: left; }
+    .pattern tbody .stick { background: #fff; font-weight: 600; }
+    .pattern tbody .stick a { color: #1a1a2e; }
+    .pattern tr:hover { background: none; }
+    .pattern .base { border-right: 2px solid #1a1a2e; }
+    .pattern td.base { color: #555; font-size: 13px; }
+    .lean-up { background: #fdecea; } .lean-down { background: #e8f2fa; }
+    .small-n b, .small-n span { opacity: .5; }
+    .na { color: #777; font-size: 12px; }
+    .neutral { color: #555; }
+    .key { display: inline-block; width: 12px; height: 12px; border: 1px solid #ccc; vertical-align: -2px; margin: 0 4px 0 0; }
+    .key + .key, .key.lean-down { margin-left: 8px; }
+    .box { background: #fff; border: 1px solid #ddd; border-left: 4px solid #1a1a2e; border-radius: 6px; padding: 10px 14px; font-size: 13px; line-height: 1.7; }
+    .box p + p { margin-top: 6px; }
+    .lines { margin: 4px 0 0 18px; font-size: 13px; line-height: 1.8; }
+    .lines span { color: #777; font-size: 12px; white-space: nowrap; }
+    .ranks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .ranks section { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 10px 14px; }
+    .ranks h3 { font-size: 14px; margin-bottom: 6px; }
+    .ranks ol { padding-left: 18px; font-size: 13px; }
+    .ranks li { padding: 5px 0; border-bottom: 1px solid #f0f0f0; }
+    .ranks li > span { display: inline-block; width: calc(100% - 78px); vertical-align: top; }
+    .ranks li > b { display: inline-block; width: 74px; text-align: right; vertical-align: top; font-variant-numeric: tabular-nums; }
+    .ranks li small { color: #777; font-weight: normal; font-size: 11px; }
+    .ranks .pair i { font-style: normal; display: block; } .ranks .pair small { display: block; }
+    .ranks .note { margin-top: 6px; } .ranks + .note { margin-top: 10px; }
+    .ipo { max-width: 760px; }
+    .ipo th { white-space: nowrap; }
+    .ipo .name { text-align: left; } .ipo small { color: #777; font-size: 11px; white-space: nowrap; }
+    .ipo tfoot td { background: #f4f5f8; border-top: 2px solid #1a1a2e; } .ipo tfoot tr + tr td { border-top: 1px solid #ddd; }
+    .lag-mark { color: #777; font-weight: normal; }
+    @media (max-width: 640px) {
+        .ranks { grid-template-columns: minmax(0, 1fr); }
+        .pattern th, .pattern td { padding: 5px 6px; }
+        .pattern td b { font-size: 13px; }
+        .ipo th, .ipo td { padding: 6px 5px; font-size: 12px; } .ipo td small { display: block; }
+        .lines span { white-space: normal; }
+    }
+</style>
+{% endblock %}
