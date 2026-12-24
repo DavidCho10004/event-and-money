@@ -52,7 +52,7 @@ TIMEZONE_NOTE = (
     "시차 주의: 한국 장 마감 뒤 터진 미국·유럽발 사건은 KOSPI의 D0가 사건 전 움직임이고 첫 반응은 D+1이다. "
     "원/달러도 2011년 이후 Yahoo 값이 국내 고시보다 하루가량 늦게 반영되어 반응이 D+1에 나타날 수 있다."
 )
-LAG_NOTE = f"† = 휴장 등으로 목표일과 실제 거래일이 {LAG_FLAG_DAYS}일 넘게 차이 남"
+LAG_NOTE = f"† = 휴장 등으로 목표일과 실제 거래일이 {LAG_FLAG_DAYS}일 넘게 차이 나거나, 상장 첫날 가격이 없어 며칠 뒤 종가를 기준가로 씀"
 LISTING_NOTE = (
     "상장 전이라 직전 종가가 없는 종목은 상장 첫날 종가가 기준가이고, D0는 공모가 대비(공모가 미확보면 —)"
 )
@@ -138,6 +138,7 @@ def lag_days(row):
 
 
 def is_lagged(row):
-    """휴장·데이터 공백으로 목표일과 실제 거래일이 LAG_FLAG_DAYS일 이상 벌어진 행인가"""
-    limit = LAG_FLAG_DAYS if row.base_kind != "listing_close" else 0
-    return lag_days(row) > limit
+    """휴장·데이터 공백으로 목표일과 실제 거래일이 LAG_FLAG_DAYS일 넘게 벌어졌거나 상장 기준일이 늦은 행인가"""
+    if row.base_kind == "listing_close" and (row.base_lag or 0) < -1:
+        return True  # 상장 첫날 가격이 없어 며칠 뒤 종가가 기준가인 경우
+    return lag_days(row) > LAG_FLAG_DAYS

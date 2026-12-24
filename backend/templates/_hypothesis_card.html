@@ -1,0 +1,90 @@
+{# 가설 카드 한 장 — 결론 문장 → 수치 → 접힌 근거. 값은 backend/services/hypotheses/ 가 만든 dict #}
+
+{% macro badge(v) %}
+<span class="vd {{ {'지지': 'vd-support', '기각': 'vd-reject', '판별 불가': 'vd-unclear', '사례만': 'vd-cases'}[v] }}">{{ v }}</span>
+{% endmacro %}
+
+{# 부호 있는 숫자 — 상승 빨강, 하락 파랑 #}
+{% macro signed(v, unit) %}<span class="{{ 'positive' if v > 0 else 'negative' if v < 0 else '' }}">{{ '%+.1f'|format(v) }}{{ unit }}</span>{% endmacro %}
+
+{# 사건 링크 — 이름에 연도가 이미 있으면 다시 쓰지 않는다 #}
+{% macro event_link(e) %}<a href="/event/{{ e.id }}">{{ e.id }}</a> {{ e.name }}{% if e.year|string not in e.name %} ({{ e.year }}){% endif %}{% endmacro %}
+
+{% macro cell(row, key, kind) %}
+{% set v = row[key] if key in row else none %}
+{% if kind == 'event' %}<td class="ev">{{ event_link(row) }}</td>
+{% elif kind == 'event_ref' %}<td class="ev">{{ event_link(v) }}</td>
+{% elif kind == 'recover' %}<td>{% if v is none %}미회복{% else %}{{ '{:,}'.format(v) }}일{% endif %}</td>
+{% elif v is none %}<td>미확보</td>
+{% elif kind == 'pct' %}<td>{{ signed(v, '%') }}</td>
+{% elif kind == 'pp' %}<td>{{ signed(v, '%p') }}</td>
+{% elif kind == 'diff' %}<td>{{ ('%+.1f'|format(v))|replace('-0.0', '0.0')|replace('+0.0', '0.0') }}</td>
+{% elif kind == 'corr' %}<td>{{ '%+.2f'|format(v) }}</td>
+{% elif kind == 'num' %}<td>{{ '%.1f'|format(v) }}</td>
+{% elif kind == 'days' %}<td>{{ '{:,}'.format(v) }}일</td>
+{% elif kind == 'of_days' %}<td>{{ row.days }}일 중 {{ v }}일</td>
+{% elif kind == 'lag' %}<td>{{ '%+d'|format(v) if v else '0(같은 날)' }}</td>
+{% elif kind == 'bool' %}<td>{{ '예' if v else '아니오' }}</td>
+{% elif kind == 'ids' %}<td class="ev">{% for i in v %}<a href="/event/{{ i }}">{{ i }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</td>
+{% else %}<td>{{ v }}</td>{% endif %}
+{% endmacro %}
+
+{% macro data_table(columns, rows) %}
+<div class="hyp-scroll">
+    <table>
+        <thead><tr>{% for _, label, _ in columns %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for row in rows %}<tr>{% for key, _, kind in columns %}{{ cell(row, key, kind) }}{% endfor %}</tr>{% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endmacro %}
+
+{% macro card(h) %}
+<section class="hyp-card" id="{{ h.id }}">
+    <div class="hyp-head"><h3>{{ h.title }}</h3>{{ badge(h.verdict) }}</div>
+    <p class="hyp-q">{{ h.question }}</p>
+    <p class="hyp-conclusion"><b>{{ h.headline_ko }}.</b> {{ h.evidence_ko }}</p>
+    {% if h.lag %}<p class="hyp-second"><b>유가가 며칠 먼저 움직이나?</b> {{ h.lag.conclusion_ko }} {{ badge(h.lag.verdict) }}</p>{% endif %}
+
+    <dl class="hyp-stats">
+        <div><dt>표본</dt><dd>{{ h.n_text }}</dd></div>
+        <div><dt>{{ h.effect_label }}</dt><dd>{{ h.effect_text }}</dd></div>
+        <div><dt>95% 신뢰구간</dt><dd>{{ h.ci_text }}</dd></div>
+        <div><dt>p값</dt><dd>{{ h.p_text }}<small>{{ h.test }}</small></dd></div>
+    </dl>
+    <p class="hyp-rule">판정: {{ h.rule_ko }}</p>
+
+    <details>
+        <summary>근거 표</summary>
+        <p>{{ h.definition }}</p>
+        {{ data_table(h.columns, h.rows) }}
+        {% for t in h.extra %}<p><b>{{ t.title }}</b></p>{{ data_table(t.columns, t.rows) }}{% endfor %}
+    </details>
+    <details>
+        <summary>{{ h.sens_title }}</summary>
+        <div class="hyp-scroll">
+            <table>
+                <thead><tr><th>바꾼 정의</th><th>표본</th><th>결과</th><th>p값</th><th>판정</th></tr></thead>
+                <tbody>
+                {% for s in h.sensitivity %}
+                <tr><td class="ev">{{ s.label }}</td><td class="nw">{{ s.n_text }}</td><td class="wrap">{{ s.effect_text }}</td><td>{{ s.p_text }}</td><td>{{ s.verdict }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+    <details>
+        <summary>한계와 제외 사건{% if h.excluded %} ({{ h.excluded|length }}건 제외){% endif %}</summary>
+        <ul>{% for line in h.limits_ko %}<li>{{ line }}</li>{% endfor %}</ul>
+        {% if h.excluded %}
+        <p><b>제외한 사건</b></p>
+        <ul>
+            {% for reason, ids in h.excluded_groups.items() %}
+            <li>{{ reason }}: {% for i in ids %}<a href="/event/{{ i }}">{{ i }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</li>
+            {% endfor %}
+        </ul>
+        {% else %}<p>제외한 사건 없음</p>{% endif %}
+    </details>
+</section>
+{% endmacro %}

@@ -16,13 +16,15 @@
       "why": "에너지 비용 급등이 기업 이익을 압박하고 소비를 위축시켜 스태그플레이션을 유발했다.",
       "duration": {
         "start": "1973-10-06",
-        "bottom": "1974-10-03",
-        "bottom_label": "S&P 500 -43.3%",
-        "end": "1980-07-17",
-        "end_label": "약 6년 9개월 (S&P 500 사건 전 수준 회복)",
-        "ongoing": false
+        "ongoing": false,
+        "milestones": [
+          {
+            "date": "1973-10-17",
+            "label": "산유국 석유 금수조치 발표"
+          }
+        ]
       },
-      "takeaway": "에너지 공급 충격은 회복에 수년이 걸릴 수 있다 — 단기 반등에 속지 마라."
+      "takeaway": "S&P 500의 30일 안 최저는 -3.9%였지만 1년 안 최저는 -43.3%(D+362)였고, 사건 전 종가 회복까지 2,175일(약 6.0년)이 걸렸다. 첫 30일의 낙폭만으로는 이후 1년의 낙폭을 짐작할 수 없었던 기록이다."
     },
     "scale": "macro",
     "slug": "first-oil-crisis-1973"
@@ -67,8 +69,8 @@
     "date_basis": "테러 발생일(미 증시는 당일부터 휴장, 2001-09-17 재개 → 미국 자산의 D0는 재개일 종가)",
     "category": "war",
     "sub_type": "terror",
-    "description_ko": "NYSE 4일간 폐장, 재개 후 S&P 500 -11.6%. 항공/보험주 붕괴, 방산주 급등.",
-    "description_en": "NYSE closed for 4 days. S&P 500 fell -11.6% on reopening. Airlines/insurance collapsed, defense stocks surged.",
+    "description_ko": "NYSE 4일간 폐장. 재개 첫날(9/17) S&P 500 -4.9%, 재개 5거래일째(9/21) 사건 전 대비 -11.6%. 항공/보험주 붕괴, 방산주 급등.",
+    "description_en": "NYSE closed for 4 days. S&P 500 fell -4.9% on reopening (Sep 17) and was -11.6% below the pre-event close by Sep 21. Airlines/insurance collapsed, defense stocks surged.",
     "energy_impact": false,
     "energy_shock": "none",
     "summary": {
@@ -76,13 +78,9 @@
       "why": "항공·보험·관광 섹터 직접 타격 + 미국 안보 불확실성이 시장 공포를 극대화했다.",
       "duration": {
         "start": "2001-09-11",
-        "bottom": "2001-09-21",
-        "bottom_label": "S&P 500 -11.6%",
-        "end": "2001-10-11",
-        "end_label": "약 1개월 (S&P 500 사건 전 수준 회복)",
         "ongoing": false
       },
-      "takeaway": "테러 충격은 깊지만 짧다 — 30일 만에 회복. 공포에 팔면 손해."
+      "takeaway": "S&P 500은 30일 뒤 사건 전 종가를 회복했지만 1년 안에는 -27.0%(D+315)까지 다시 내려갔고, 그 뒤 재회복은 D+832였다. '30일 만에 회복'은 첫 반등까지의 기록이다."
     },
     "scale": "macro",
     "slug": "september-11-attacks-2001"
@@ -95,22 +93,18 @@
     "date_basis": "침공 개시일(이라크 현지 날짜, 미국 동부 시간으로는 3/19 밤)",
     "category": "war",
     "sub_type": "war",
-    "description_ko": "전쟁 시작 = 불확실성 해소로 오히려 주가 상승. 대표적 반직관 사례.",
-    "description_en": "War start = uncertainty resolved, stocks actually rose. Classic contrarian case study.",
+    "description_ko": "침공 직후 주가가 올라 '불확실성 해소'로 해석되곤 하는 사례. 다만 S&P 500은 11일 뒤 사건 전보다 -3.0%까지 내렸다가 회복했다.",
+    "description_en": "Stocks rose right after the invasion, often read as 'uncertainty resolved'. The S&P 500 still dipped to -3.0% on day 11 before recovering.",
     "energy_impact": true,
     "energy_shock": "supply",
     "summary": {
-      "what": "미국이 이라크를 침공했으나, 전쟁 시작과 동시에 주가가 반등했다.",
-      "why": "전쟁 전 불확실성이 해소되면서 '소문에 팔고 뉴스에 사라' 패턴이 작동했다.",
+      "what": "미국이 이라크를 침공했다. S&P 500은 침공 9일 전인 2003-03-11에 그해 종가 저점을 찍고 이미 오르던 중이었다.",
+      "why": "전쟁 시작으로 불확실성이 줄었다는 해석이 있으나, 이 앱의 데이터로는 반등의 원인을 확인할 수 없다.",
       "duration": {
         "start": "2003-03-20",
-        "bottom": "2003-03-11",
-        "bottom_label": "S&P 500 -14.1% (침공 전 불확실성 기간)",
-        "end": "2003-05-06",
-        "end_label": "침공 후 47일 만에 전쟁 전 고점 돌파 (반직관적 상승)",
         "ongoing": false
       },
-      "takeaway": "전쟁 자체보다 전쟁의 '불확실성'이 시장을 움직인다 — 반직관적 매수 기회."
+      "takeaway": "S&P 500은 2003-03-11 저점에서 침공 직전 종가까지 이미 +9.2% 올라 있었다. 침공 뒤 30일 안 최저는 -3.0%(D+11), 1년 뒤는 +27.0%였다. 전쟁 사건 1건의 기록이며 다른 전쟁에도 같다고 볼 근거는 아니다."
     },
     "scale": "macro",
     "slug": "iraq-war-2003"
@@ -132,13 +126,9 @@
       "why": "천연가스·밀·네온(반도체) 공급 차질이 글로벌 인플레를 가속시켰다.",
       "duration": {
         "start": "2022-02-24",
-        "bottom": "2022-03-08",
-        "bottom_label": "S&P 500 -1.3%",
-        "end": "2022-03-29",
-        "end_label": "약 1개월 (S&P 500 사건 전 수준 회복)",
         "ongoing": false
       },
-      "takeaway": "에너지 수출국이 아닌 지역의 전쟁은 미국 시장 충격이 제한적이다."
+      "takeaway": "S&P 500의 30일 안 최저는 -1.3%였지만 1년 안 최저는 -15.3%(D+230)였다. WTI는 D+7에 +16.9%, D+180에는 +1.8%였다. 그 1년에는 연준의 금리 인상기가 겹쳐 전쟁의 영향만 떼어낼 수 없다."
     },
     "scale": "macro",
     "slug": "russia-ukraine-war-2022"
@@ -167,22 +157,18 @@
     "date_basis": "미국의 이란 공습 개시일(토요일 → D0는 다음 거래일 종가)",
     "category": "war",
     "sub_type": "energy_war",
-    "description_ko": "호르무즈 해협 봉쇄, Brent $70→$113(+60%). IEA 사상 최대 비축유 방출.",
-    "description_en": "Strait of Hormuz blockade. Brent surged from $70 to $113 (+60%). IEA released largest-ever strategic reserves.",
+    "description_ko": "호르무즈 해협 봉쇄. Brent 종가 72.5 → 118.3달러(+63%, 2/27 → 3/31). IEA 사상 최대 비축유 방출.",
+    "description_en": "Strait of Hormuz blockade. Brent closed at $118.3 on Mar 31, up 63% from $72.5 on Feb 27. IEA released largest-ever strategic reserves.",
     "energy_impact": true,
     "energy_shock": "supply",
     "summary": {
-      "what": "미국이 이란 핵시설을 공습, 이란이 호르무즈 해협을 봉쇄하며 유가가 60% 급등했다.",
+      "what": "미국이 이란 핵시설을 공습, 이란이 호르무즈 해협을 봉쇄했다. WTI 종가는 67.0달러(2/27)에서 112.9달러(4/7)로 69% 올랐다.",
       "why": "글로벌 원유 수송의 20%가 통과하는 해협 봉쇄로 에너지 공급에 직접적 차질이 발생했다.",
       "duration": {
         "start": "2026-02-28",
-        "bottom": null,
-        "bottom_label": null,
-        "end": null,
-        "end_label": null,
         "ongoing": true
       },
-      "takeaway": "호르무즈 해협 봉쇄는 에너지 시장의 '핵 옵션' — 모든 자산이 동시에 반응한다."
+      "takeaway": "D+30에 WTI +53.5%, S&P 500 -7.8%, KOSPI -15.5%였다. S&P 500은 44일, KOSPI는 52일 뒤 사건 전 종가를 회복했지만 KOSPI는 2026-11-25에 -24.8%까지 다시 내려갔다(데이터 2026-12-23까지)."
     },
     "scale": "macro",
     "slug": "us-iran-war-2026"
@@ -268,13 +254,9 @@
       "why": "서브프라임 모기지 부실이 금융 시스템 전체로 전염, 은행 간 대출이 중단됐다.",
       "duration": {
         "start": "2008-09-15",
-        "bottom": "2009-03-09",
-        "bottom_label": "S&P 500 -46.0%",
-        "end": "2010-12-21",
-        "end_label": "약 2년 3개월 (S&P 500 사건 전 수준 회복)",
         "ongoing": false
       },
-      "takeaway": "시스템 리스크는 회복에 2년 이상 걸린다 — 분할 매수 전략이 유효."
+      "takeaway": "S&P 500은 30일 안 -28.2%, 1년 안 -46.0%(D+175)까지 내려갔고 사건 전 종가 회복은 827일(약 2.3년) 뒤였다. KOSPI의 1년 안 최저는 -36.5%(D+39)로 더 일찍 나왔고 308일 뒤 회복했다."
     },
     "scale": "macro",
     "slug": "global-financial-crisis-2008"
@@ -303,8 +285,8 @@
     "date_basis": "실리콘밸리은행 폐쇄일(미 감독당국이 영업정지, FDIC 관리)",
     "category": "financial",
     "sub_type": "bank_crisis",
-    "description_ko": "금리 급등 → 채권 손실 → 뱅크런, 지방은행 연쇄 위기. 48시간 만에 진화.",
-    "description_en": "Rate hikes → bond losses → bank run. Regional bank contagion contained within 48 hours.",
+    "description_ko": "금리 급등 → 채권 손실 → 뱅크런. S&P 500은 4일 뒤 사건 전 종가를 회복했지만, 지역은행 ETF(KRE)는 5/4에 -31.4%까지 내려갔다.",
+    "description_en": "Rate hikes → bond losses → bank run. The S&P 500 regained its pre-event close in 4 days, but the regional bank ETF (KRE) fell to -31.4% by May 4.",
     "energy_impact": false,
     "energy_shock": "none",
     "summary": {
@@ -312,13 +294,9 @@
       "why": "급격한 금리 인상으로 채권 포트폴리오 손실이 누적, 예금 인출이 촉발됐다.",
       "duration": {
         "start": "2023-03-10",
-        "bottom": "2023-03-13",
-        "bottom_label": "S&P 500 -1.6%",
-        "end": "2023-03-14",
-        "end_label": "1거래일 만에 회복 (정부 예금 보장 발표)",
         "ongoing": false
       },
-      "takeaway": "정부가 빠르게 예금 보장을 발표하면 은행 위기도 며칠 만에 진화된다."
+      "takeaway": "S&P 500의 30일 안 최저는 -1.6%(D+3)였고 4일 뒤 사건 전 종가를 회복했다. 지역은행 ETF(KRE)는 D+30에 -18.5%, 1년 뒤에도 -3.7%로, 지수와 은행주의 경로가 갈렸다."
     },
     "scale": "macro",
     "slug": "silicon-valley-bank-run-2023"
@@ -348,8 +326,8 @@
     "date_basis": "시장 충격 개시일 기준(2/19 S&P 고점 다음 거래일). event_date 3/11 = WHO 팬데믹 선언일(서사용)",
     "category": "pandemic",
     "sub_type": "pandemic",
-    "description_ko": "S&P 500 -34% (23거래일), WTI 마이너스 유가. 역사상 가장 빠른 약세장 진입 → 가장 빠른 회복.",
-    "description_en": "S&P 500 fell -34% in 23 trading days. WTI went negative. Fastest bear market entry → fastest recovery in history.",
+    "description_ko": "S&P 500은 2/19 고점에서 23거래일 만에 -34%(3/23), 고점 회복은 2020-08-18. WTI 선물은 4/20 사상 처음 마이너스로 마감.",
+    "description_en": "S&P 500 fell -34% in 23 trading days from the Feb 19 peak and regained that peak on Aug 18, 2020. WTI futures settled below zero for the first time on Apr 20.",
     "energy_impact": true,
     "energy_shock": "demand",
     "summary": {
@@ -357,13 +335,15 @@
       "why": "경제 활동 전면 중단 + 수요 증발이 역사상 가장 빠른 약세장을 만들었다.",
       "duration": {
         "start": "2020-03-11",
-        "bottom": "2020-03-23",
-        "bottom_label": "S&P 500 -33.9% (2월 19일 고점 대비)",
-        "end": "2020-08-18",
-        "end_label": "약 5개월 (S&P 500 사건 전 고점 회복)",
-        "ongoing": false
+        "ongoing": false,
+        "milestones": [
+          {
+            "date": "2020-02-20",
+            "label": "시장 충격 개시일(수익률 기준일)"
+          }
+        ]
       },
-      "takeaway": "역사상 가장 빠른 하락이 가장 빠른 회복으로 이어졌다 — 패닉 매도가 최악의 선택."
+      "takeaway": "충격 개시일(2020-02-20) 기준 S&P 500은 -33.9%(D+32), KOSPI는 -34.1%(D+28)까지 내렸고 각각 180일, 152일 뒤 사건 전 종가를 회복했다. 1년 뒤에는 +15.4%, +40.6%였다."
     },
     "scale": "macro",
     "slug": "covid-19-pandemic-2020"
@@ -376,8 +356,8 @@
     "date_basis": "WHO의 오미크론 우려 변이 지정일(미국 추수감사절 다음 날, 조기 폐장)",
     "category": "pandemic",
     "sub_type": "pandemic_variant",
-    "description_ko": "하루 만에 S&P -2.3%, 항공/여행주 급락. 2주 만에 완전 회복. '학습 효과'의 대표 사례.",
-    "description_en": "S&P fell -2.3% in one day. Airlines/travel stocks dropped. Full recovery in 2 weeks. Prime example of 'learning effect'.",
+    "description_ko": "하루 만에 S&P -2.3%, 항공/여행주 급락. S&P 500은 14일 뒤 사건 전 종가를 회복했지만, 긴축이 시작된 이듬해 -23.9%까지 다시 내려갔다.",
+    "description_en": "S&P fell -2.3% in one day. Airlines/travel stocks dropped. The S&P 500 recovered in 14 days but fell to -23.9% within a year as tightening began.",
     "energy_impact": false,
     "energy_shock": "none",
     "summary": null,
@@ -456,8 +436,8 @@
     "date_basis": "국민투표일. 결과 확정은 다음 날(6/24)이라 D0는 결과 전 움직임이고 충격은 D+1에 나타남",
     "category": "policy",
     "sub_type": "political",
-    "description_ko": "파운드 -8% (사상 최대 일일 낙폭), FTSE 250 -7%. 48시간 내 대부분 회복.",
-    "description_en": "Pound fell -8% (largest single-day drop ever). FTSE 250 -7%. Mostly recovered within 48 hours.",
+    "description_ko": "파운드 -8% (사상 최대 일일 낙폭), FTSE 250 -7%. 사건 전 종가 회복은 S&P 500이 7일, KOSPI가 11일 뒤.",
+    "description_en": "Pound fell -8% (largest single-day drop ever). FTSE 250 -7%. The S&P 500 recovered in 7 days, KOSPI in 11.",
     "energy_impact": false,
     "energy_shock": "none",
     "summary": null,
@@ -493,17 +473,13 @@
     "energy_impact": false,
     "energy_shock": "none",
     "summary": {
-      "what": "FOMC 의사록이 예상보다 매파적으로 공개, 금리 인상 사이클이 시작됐다.",
+      "what": "연준이 2021년 12월 FOMC 의사록을 예상보다 매파적으로 공개해 금리 인상 사이클을 예고했다(첫 인상은 2022년 3월).",
       "why": "제로 금리에서 5.25%로의 급등이 성장주 밸류에이션을 파괴하고 채권도 동반 하락시켰다.",
       "duration": {
         "start": "2022-01-05",
-        "bottom": "2022-10-12",
-        "bottom_label": "S&P 500 -25.4%",
-        "end": "2024-01-19",
-        "end_label": "약 2년 (S&P 500 사건 전 고점 회복)",
         "ongoing": false
       },
-      "takeaway": "금리 인상 사이클은 느리지만 깊다 — 60/40 포트폴리오도 방어가 안 된다."
+      "takeaway": "S&P 500은 1년 안에 -25.4%(D+280)까지 내렸고 사건 전 종가 회복은 744일(약 2.0년) 뒤였다. 같은 1년 동안 미국 10년물 금리는 +205bp 움직였다. 채권 총수익 자료가 없어 60/40 포트폴리오의 성과는 이 앱의 데이터로 확인하지 못했다."
     },
     "scale": "macro",
     "slug": "fed-hawkish-shock-2022"
@@ -585,17 +561,19 @@
     "energy_impact": false,
     "energy_shock": "none",
     "summary": {
-      "what": "트럼프가 상호관세를 전격 발표, S&P 500이 4거래일간 -12.1% 급락했다.",
+      "what": "트럼프가 상호관세를 전격 발표, S&P 500이 발표일(4/2) 종가 대비 4거래일간 -12.1% 급락했다(이 앱의 기준인 4/1 종가 대비로는 -11.5%).",
       "why": "글로벌 공급망 비용 급증 우려 + 보복 관세 전쟁 확대 가능성이 시장을 압도했다.",
       "duration": {
         "start": "2025-04-02",
-        "bottom": "2025-04-08",
-        "bottom_label": "S&P 500 -12.1%",
-        "end": "2025-05-02",
-        "end_label": "약 1개월 (90일 유예 발표 후 S&P 500 사건 전 수준 회복)",
-        "ongoing": false
+        "ongoing": false,
+        "milestones": [
+          {
+            "date": "2025-04-09",
+            "label": "90일 유예 발표"
+          }
+        ]
       },
-      "takeaway": "정책 충격은 되돌릴 수 있다 — 90일 유예 발표 하루 만에 +9.5% 반등."
+      "takeaway": "S&P 500은 2025-04-08에 -11.5%까지 내렸다가 90일 유예가 발표된 4/9 하루에 +9.5% 올랐고, 30일 뒤 사건 전 종가를 회복했다. KOSPI의 30일 안 최저는 -9.0%(D+7)였다."
     },
     "scale": "macro",
     "slug": "trump-tariff-bomb-2025"
@@ -633,7 +611,7 @@
         "start": "2026-05-18",
         "ongoing": true
       },
-      "takeaway": "마이크로 사건도 정치 사건과 만나면 그룹 전체 리스크로 비화한다."
+      "takeaway": "이마트의 30일 안 최저는 -18.0%(D+21), 2026-12-23까지의 최저는 -39.7%(D+189)다. 다만 D+180에는 비교군(롯데쇼핑·현대백화점·신세계) 평균도 -43.3%로 이마트(-38.0%)보다 더 내려 있어, 반년 뒤 낙폭을 이 사건만의 영향으로 볼 수 없다."
     },
     "hyp_tags": [],
     "slug": "starbucks-korea-518-tank-day-controversy-2026"
@@ -669,13 +647,9 @@
       "why": "오너 일가 도덕성 리스크가 그룹 지주사·핵심 사업회사 주가를 동시 압박.",
       "duration": {
         "start": "2018-04-12",
-        "bottom": "2018-07-02",
-        "bottom_label": "한진칼 2018년 저점 종가, 4/11 대비 −31.3% (보도 당일은 −6.42%)",
-        "end": "2018-12-31",
-        "end_label": "주가 부분 회복",
         "ongoing": false
       },
-      "takeaway": "오너 리스크는 그룹 지주사일수록 더 크게 반영된다."
+      "takeaway": "보도 당일 한진칼 -6.4%, 대한항공 -6.5%로 지주사의 낙폭이 더 크지는 않았다. 같은 날 비교군(아시아나항공·제주항공)도 평균 -3.6%였다. 한진칼은 11일 뒤 사건 전 종가를 회복했다가 1년 안에 -31.3%(D+81)까지 내려갔다."
     },
     "hyp_tags": [
       "m3"
@@ -709,14 +683,12 @@
     ],
     "summary": {
       "what": "본사 영업의 대리점 갑질 음성파일 공개 후 전국 불매운동.",
-      "why": "오너·기업문화 리스크가 소비자 보이콧으로 직결되어 펀더멘털(영업이익) 자체를 훼손.",
+      "why": "본사 영업 관행과 기업문화 문제가 소비자 불매운동으로 번졌다.",
       "duration": {
         "start": "2013-05-04",
-        "bottom": "2020-12-31",
-        "bottom_label": "매출 회복 실패, 사모펀드 매각 분쟁",
         "ongoing": true
       },
-      "takeaway": "B2C 기업의 오너 리스크는 단기 주가가 아니라 펀더멘털을 영구 훼손할 수 있다."
+      "takeaway": "D+30에 남양유업은 -18.2%로 비교군(빙그레·CJ제일제당) 평균 -8.0%보다 더 내렸고, 2026-12-23까지 사건 전 종가를 회복한 날이 없다. 매출·이익 자료는 이 앱에 없어 실적에 미친 영향은 확인하지 못했다."
     },
     "hyp_tags": [
       "m3"
@@ -754,13 +726,9 @@
       "why": "이중화(BCP) 실패라는 기업 리스크가 사회적 인프라 사고로 비화, 규제·여론 동시 압박.",
       "duration": {
         "start": "2022-10-15",
-        "bottom": "2022-10-17",
-        "bottom_label": "사건 후 첫 거래일 카카오 종가 −5.93% (장중 최저 −9.53%)",
-        "end": "2023-06-30",
-        "end_label": "주가 부분 회복",
         "ongoing": false
       },
-      "takeaway": "플랫폼 기업의 신뢰 자본은 인프라 사고 한 번에 영구 손상될 수 있다."
+      "takeaway": "첫 거래일에 카카오 -5.9%, 카카오뱅크 -5.1%, 카카오페이 -4.2%였지만 세 종목 모두 18일 뒤 사건 전 종가를 회복했다. D+30 평균은 +49.0%로 비교군 네이버(+13.9%)보다 높았다. 다만 카카오는 1년 안에 -20.4%(D+355)까지 다시 내려갔다."
     },
     "hyp_tags": [
       "m3"
@@ -798,13 +766,15 @@
       "why": "노정 정치 충돌이 시멘트·철강 공급망에 직격, 일부 업종 셧다운 우려로 확산.",
       "duration": {
         "start": "2022-11-24",
-        "bottom": "2022-12-09",
-        "bottom_label": "파업 종료, 16일간 지속",
-        "end": "2023-01-31",
-        "end_label": "공급망 정상화",
-        "ongoing": false
+        "ongoing": false,
+        "milestones": [
+          {
+            "date": "2022-12-09",
+            "label": "파업 종료"
+          }
+        ]
       },
-      "takeaway": "노정 충돌은 정치 사건이지만 자본시장 영향은 업종별로 매크로 사건처럼 작동한다."
+      "takeaway": "파업 돌입 당일 포스코홀딩스 0.0%, 쌍용C&E +1.2%, 운송 ETF +0.9%였고 D+7에도 세 종목 모두 사건 전 종가보다 높았다. 파업 기간(11/24~12/9) 세 종목의 가장 낮은 종가도 사건 전 대비 -1.9%로, 급락은 관찰되지 않았다."
     },
     "hyp_tags": [],
     "slug": "truckers-second-general-strike-2022"
@@ -836,12 +806,12 @@
     ],
     "summary": {
       "what": "이건희 회장 심근경색 → 6년 와병의 시작.",
-      "why": "지배구조 재편·승계 가시화 기대로 삼성 계열 지주성 종목에 프리미엄.",
+      "why": "회장이 경영에서 빠지면서 그룹의 승계와 지배구조 재편이 현안이 됐다.",
       "duration": {
         "start": "2014-05-10",
         "ongoing": true
       },
-      "takeaway": "오너 건강 이슈는 단기 충격보다 지배구조 재편 기대로 작동한다."
+      "takeaway": "삼성전자는 첫 거래일 +4.0%, D+7 +8.5%로 올랐지만 D+180에는 -9.8%로 방향이 뒤집혔다. 삼성물산(구 제일모직)은 가격 자료가 2014-12-18부터라 승계 관련 종목의 반응은 이 사건에서 확인하지 못했다."
     },
     "hyp_tags": [],
     "slug": "lee-kun-hee-heart-attack-hospitalization-2014"
@@ -878,13 +848,9 @@
       "why": "한국 상속세 최고세율 50%(최대주주 할증시 60%)의 압박이 배당 정책으로 전이.",
       "duration": {
         "start": "2020-10-25",
-        "bottom": "2021-01-08",
-        "bottom_label": "상속세 신고 후 분할 납부 결정",
-        "end": "2021-12-31",
-        "end_label": "특별배당 4년 약정 발표, 주가 정점",
         "ongoing": false
       },
-      "takeaway": "한국 한정 가설 — 상속세 재원이 배당 정책을 흔든다."
+      "takeaway": "첫 거래일에 삼성물산은 +13.5%, 삼성전자는 +0.3%로 반응이 갈렸다. 1년 뒤 삼성전자는 +21.2%로 KOSPI(+27.9%)보다 낮아, 배당 확대 기대가 주가에 남았는지는 이 숫자로 확인되지 않는다."
     },
     "hyp_tags": [],
     "slug": "lee-kun-hee-death-2020"
@@ -920,13 +886,19 @@
       "why": "합병 비율이 승계자에게 유리하다는 비판 + 국민연금 찬성표 정치적 논란.",
       "duration": {
         "start": "2015-05-26",
-        "bottom": "2015-07-17",
-        "bottom_label": "주총 가결 (D=0)",
-        "end": "2017-03-07",
-        "end_label": "국정농단 박영수 특검 수사",
-        "ongoing": false
+        "ongoing": false,
+        "milestones": [
+          {
+            "date": "2015-05-26",
+            "label": "합병 결의 발표"
+          },
+          {
+            "date": "2015-07-17",
+            "label": "임시주총 가결"
+          }
+        ]
       },
-      "takeaway": "합병비율은 승계의 기술이자 정치의 표적이다."
+      "takeaway": "가결 당일 삼성물산(존속법인 구 제일모직)은 -7.7%, D+30에는 -25.0%로 비교군(두산·KOSPI) 평균보다 15.6%p 낮았다. 사건 전 종가 회복은 3,139일(약 8.6년) 뒤였다. 구 삼성물산 주가가 미확보라 두 회사 주주의 손익은 비교하지 못했다."
     },
     "hyp_tags": [],
     "slug": "cheil-industries-samsung-ct-2015"
@@ -959,12 +931,12 @@
     ],
     "summary": {
       "what": "정기선 사장 → 부회장 승진. 3세 승계 트랙 본격화.",
-      "why": "조선 업황 회복기에 승계가 맞물려 경영권 프리미엄 부각.",
+      "why": "승계 인사 뒤 1년 동안 조선 업종 주가도 함께 올라, 승계의 영향만 따로 떼어 보기 어렵다.",
       "duration": {
         "start": "2023-11-23",
         "ongoing": true
       },
-      "takeaway": "한국 한정 — 승계 확정 시점이 그룹 지주사 리레이팅 트리거가 된다."
+      "takeaway": "1년 뒤 HD현대 +39.6%, HD한국조선해양 +95.6%였지만 비교군인 삼성중공업(+51.1%)과 한화오션(+38.2%)도 함께 올랐다. 사건일(2023-11-23)의 근거가 미확보라 당일 반응은 해석하지 않는다."
     },
     "hyp_tags": [],
     "slug": "chung-ki-sun-promoted-to-hd-2023"
@@ -1000,13 +972,15 @@
       "why": "한국 특유의 물적분할-쪼개기 상장이 모회사 주주가치 희석 우려를 자극.",
       "duration": {
         "start": "2020-09-17",
-        "bottom": "2020-09-17",
-        "bottom_label": "발표 당일 -6%",
-        "end": "2022-01-27",
-        "end_label": "LG엔솔 상장 후 디스카운트 고착화",
-        "ongoing": false
+        "ongoing": false,
+        "milestones": [
+          {
+            "date": "2022-01-27",
+            "label": "LG에너지솔루션 상장"
+          }
+        ]
       },
-      "takeaway": "물적분할 발표는 모회사 주가에 즉시 디스카운트로 반영된다."
+      "takeaway": "발표 당일 LG화학은 -6.1%, 30일 안 최저는 -11.1%(D+7)였다. 2020-10-08(D+21)에 하루 사건 전 종가를 넘었지만(+0.7%) 다음 거래일부터 다시 내려 D+43에 -11.1%로 최저 수준까지 돌아갔고, 2020-11-06(D+50)에야 다시 사건 전 종가 위로 올라섰다. 1년 뒤에는 +3.3%로 KOSPI(+28.9%)보다 낮았다."
     },
     "hyp_tags": [
       "m1"
@@ -1029,8 +1003,8 @@
     "limit_up_day1": false,
     "ipo_regime": "pre_2023_06",
     "ipo_price_source": "https://news.bizwatch.co.kr/article/market/2022/01/27/0022; https://fchart.stock.naver.com/sise.nhn?symbol=373220&timeframe=day&count=3000&requestType=0",
-    "description_ko": "LG에너지솔루션 코스피 상장. 시가총액 100조 원 돌파, 한국 사상 최대 IPO. 모회사 LG화학의 디스카운트는 상장 전부터 누적.",
-    "description_en": "LG Energy Solution listed on KOSPI at over ₩100T market cap — the largest IPO in Korean history. Parent LG Chem's discount had accumulated since the spin-off announcement.",
+    "description_ko": "LG에너지솔루션 코스피 상장. 시가총액 100조 원 돌파, 한국 사상 최대 IPO. 모회사 LG화학은 분할 발표 전날부터 상장 전날까지 -3.4%(같은 기간 KOSPI +11.2%).",
+    "description_en": "LG Energy Solution listed on KOSPI at over ₩100T market cap — the largest IPO in Korean history. Parent LG Chem moved -3.4% from the day before the spin-off announcement to the day before listing (KOSPI +11.2%).",
     "energy_impact": false,
     "scale": "micro",
     "attribution": {
@@ -1048,17 +1022,23 @@
       "^KS11"
     ],
     "summary": {
-      "what": "LG엔솔 상장. 모회사 LG화학은 발표(D-497) → 상장(D=0) 구간 누적 디스카운트.",
-      "why": "사전반응(트랙C) 대표 사례 — 상장 전부터 모회사가 흘러내림.",
+      "what": "LG에너지솔루션 상장 — 공모가 300,000원, 첫날 종가 505,000원. 모회사 LG화학의 물적분할 발표(2020-09-17)부터 상장까지 497일이 걸렸다.",
+      "why": "발표부터 상장까지 모회사 주가를 따로 볼 수 있는 사례. LG화학은 2021-02-05 고점에서 상장 전날까지 -36.2% 내렸다.",
       "duration": {
         "start": "2020-09-17",
-        "bottom": "2022-01-27",
-        "bottom_label": "상장일 (D=0)",
-        "end": "2022-12-31",
-        "end_label": "전기차 수요 둔화로 동반 하락",
-        "ongoing": false
+        "ongoing": false,
+        "milestones": [
+          {
+            "date": "2020-09-17",
+            "label": "모회사 LG화학의 물적분할 발표"
+          },
+          {
+            "date": "2022-01-27",
+            "label": "상장일"
+          }
+        ]
       },
-      "takeaway": "사전 반응이 사후 충격보다 큰 사건이 한국에 빈번하다 — 발표일이 진짜 D=0."
+      "takeaway": "공모가 대비 첫날 +68.3%로 마쳤고, 그 뒤 30일 안 최저는 첫날 종가 대비 -17.5%(D+28)였다. LG화학은 분할 발표 전날부터 상장 전날까지 -3.4%였는데, 그 사이 +51.5%(2021-02-05)까지 올랐다가 내려온 값이라 발표 뒤 줄곧 내린 것은 아니다."
     },
     "hyp_tags": [
       "m2_control"
@@ -1104,11 +1084,9 @@
       "why": "자회사 상장 = 모회사 가치 분리 + 신주 상장 직후 락업 해제 우려가 동시 작용.",
       "duration": {
         "start": "2021-07-26",
-        "bottom": "2022-10-28",
-        "bottom_label": "종가 15,850원 — 공모가 대비 -59.4%",
         "ongoing": false
       },
-      "takeaway": "자회사 상장 초기 프리미엄은 락업 해제 일정과 함께 빠르게 소멸한다."
+      "takeaway": "첫날 종가는 공모가 대비 +79.0%였지만 1년 뒤에는 첫날 종가 대비 -54.2%였다. 같은 1년 동안 모회사 카카오는 -44.9%, KOSPI는 -23.9%였다."
     },
     "hyp_tags": [
       "m2_control"
@@ -1145,13 +1123,19 @@
       "why": "접근성 명분의 액면분할이 실제 주가 부양으로 이어지는지 검증 가능한 사례.",
       "duration": {
         "start": "2018-01-31",
-        "bottom": "2019-01-04",
-        "bottom_label": "반도체 다운사이클 저점",
-        "end": "2019-12-31",
-        "end_label": "사이클 회복",
-        "ongoing": false
+        "ongoing": false,
+        "milestones": [
+          {
+            "date": "2018-01-31",
+            "label": "이사회 결의"
+          },
+          {
+            "date": "2018-05-04",
+            "label": "거래 재개"
+          }
+        ]
       },
-      "takeaway": "액면분할은 이벤트일 뿐 펀더멘털을 바꾸지 않는다."
+      "takeaway": "거래 재개 1년 뒤 삼성전자는 -12.6%, KOSPI는 -12.5%로 거의 같았다. 삼성전자의 30일 안 최저는 -7.2%(D+11)였고 재개 전 종가 회복은 530일(약 1.5년) 뒤였다."
     },
     "hyp_tags": [],
     "slug": "samsung-electronics-501-stock-split-2018"
@@ -1184,14 +1168,22 @@
     ],
     "summary": {
       "what": "카카오 5:1 액면분할 → 개인 순매수 1위 '국민주' 등극.",
-      "why": "분할 약 2개월 뒤인 2021-06-23 종가가 2026-12까지의 최고가 — 액면분할 매수의 위험 사례.",
+      "why": "분할 약 2개월 뒤인 2021-06-23 종가가 2026-12까지의 최고가다.",
       "duration": {
         "start": "2021-04-15",
-        "bottom": "2022-10-17",
-        "bottom_label": "데이터센터 화재 + 금리 충격",
-        "ongoing": false
+        "ongoing": false,
+        "milestones": [
+          {
+            "date": "2021-02-25",
+            "label": "이사회 결의"
+          },
+          {
+            "date": "2021-04-15",
+            "label": "거래 재개"
+          }
+        ]
       },
-      "takeaway": "액면분할 랠리는 수급 이벤트 — 고점 신호일 수 있다."
+      "takeaway": "거래 재개 당일 +8.0%, 2021-06-23에는 재개 전 종가 대비 +51.9%까지 올랐다가 1년 뒤에는 -14.5%였다. 같은 1년 동안 네이버는 -21.1%, KOSPI는 -15.3%여서 분할만의 효과로 볼 수 없다."
     },
     "hyp_tags": [],
     "slug": "kakao-51-stock-split-2021"
@@ -1225,14 +1217,12 @@
     ],
     "summary": {
       "what": "아시아나 인수 + 2.5조 유증 동시 발표.",
-      "why": "유상증자 = 기존 주주 희석. 발표일 충격과 회복 패턴이 유증 이벤트의 전형.",
+      "why": "유상증자는 기존 주주의 지분을 희석하지만, 인수 기대가 같은 날 발표돼 두 재료의 효과를 나눠 볼 수 없다.",
       "duration": {
         "start": "2020-11-16",
-        "end": "2021-03-12",
-        "end_label": "유증 납입 완료",
         "ongoing": false
       },
-      "takeaway": "유증 발표일이 단기 저점인 경우가 많다 — 희석 공포의 과잉반응 검증 사례."
+      "takeaway": "발표 당일 대한항공은 +12.5%, 아시아나항공은 +29.8%로 올랐고 대한항공은 다음 거래일까지 +2.5%로 줄었다. 대한항공의 30일 안 최저는 -3.1%(D+3)로, 발표일이 저점은 아니었다. 한진칼은 D+30에 -21.9%였다."
     },
     "hyp_tags": [],
     "slug": "korean-air-announces-asiana-acquisition-25t-2020"
@@ -1267,9 +1257,19 @@
       "why": "LG화학 학습효과로 시장 반응이 더 빨라졌는지 비교 가능 (M010과 직접 비교).",
       "duration": {
         "start": "2021-07-01",
-        "ongoing": false
+        "ongoing": false,
+        "milestones": [
+          {
+            "date": "2021-07-01",
+            "label": "스토리데이 발표"
+          },
+          {
+            "date": "2021-08-03",
+            "label": "이사회 분할 의결"
+          }
+        ]
       },
-      "takeaway": "같은 유형 이벤트의 2번째는 시장 반응 속도가 다르다 — M010 vs M016 비교."
+      "takeaway": "발표 당일 SK이노베이션은 -8.8%로 LG화학(M010, -6.1%)보다 더 내렸고, 30일 안 최저도 -14.4%로 더 깊었다(LG화학 -11.1%). LG화학은 D+21에 하루 회복했다가 D+43에 -11.1%까지 다시 내렸고 2020-11-06(D+50)에 다시 사건 전 종가 위로 올라섰다. SK이노베이션은 2026-12-23까지 회복한 날이 없다. 분할 발표는 2건뿐이라 일반화할 수 없다."
     },
     "hyp_tags": [
       "m1"
@@ -1309,7 +1309,7 @@
         "start": "2022-11-21",
         "ongoing": true
       },
-      "takeaway": "자본 이벤트의 방향(쪼개기 vs 합치기)이 밸류에이션 재평가를 가른다."
+      "takeaway": "발표 다음 거래일까지 메리츠금융지주 +23.9%, 메리츠화재 +29.1%였다. 1년 뒤 메리츠금융지주는 +99.4%로 하나금융지주(+12.0%)·KOSPI(+2.7%)보다 높았다. 자회사를 합친 사례는 이 앱에 1건뿐이라 다른 회사로 넓혀 말할 수 없다."
     },
     "hyp_tags": [],
     "slug": "meritz-financial-consolidation-2022"
@@ -1354,13 +1354,9 @@
       "why": "코로나 시기 유동성 폭증 + 신약 모멘텀의 결합. 모회사 SK도 구주매출 차익.",
       "duration": {
         "start": "2020-06-19",
-        "bottom": "2020-07-08",
-        "bottom_label": "고점 (종가 217,000원)",
-        "end": "2021-12-31",
-        "end_label": "종가 고점(217,000원) 대비 -55% 조정",
         "ongoing": false
       },
-      "takeaway": "따상상상의 끝은 평균 회귀 — IPO 광풍은 짧다."
+      "takeaway": "첫날 공모가 대비 +159.2%로 마친 뒤 2020-07-08에는 첫날 종가 대비 +70.9%(217,000원)까지 올랐고, 1년 뒤에는 +6.3%였다. 1년 안 최저는 첫날 종가 대비 -20.5%(D+270)였다."
     },
     "hyp_tags": [
       "m2"
@@ -1409,7 +1405,7 @@
         "start": "2020-08-26",
         "ongoing": false
       },
-      "takeaway": "그룹 자회사 IPO는 모회사 가치 분리의 시작점이다."
+      "takeaway": "첫날 공모가 대비 +160.0%로 마쳤지만 30일 안에 첫날 종가 대비 -19.6%(D+15)까지 내렸고, 첫날 종가 회복은 295일 뒤였다. 모회사 카카오는 1년 뒤 +69.3%였다."
     },
     "hyp_tags": [
       "m2"
@@ -1454,13 +1450,9 @@
       "why": "기관 차익실현·BTS 단일 IP 의존 리스크가 한꺼번에 표출.",
       "duration": {
         "start": "2020-10-15",
-        "bottom": "2020-10-30",
-        "bottom_label": "종가 142,000원 — 공모가 부근(+5.2%) 저점",
-        "end": "2021-11-17",
-        "end_label": "메타버스 테마로 재상승",
         "ongoing": false
       },
-      "takeaway": "장중 따상 터치는 따상 마감이 아니다 — 첫날 상한가를 지키지 못한 IPO가 '따상 트라우마'의 원조가 됐다."
+      "takeaway": "첫날 종가는 공모가 대비 +91.1%였지만 30일 안에 첫날 종가 대비 -45.0%(D+15)까지 내려, 이 앱의 상장 사건 12건 가운데 가장 깊었다. 첫날 종가는 173일 뒤 처음 회복했지만 D+181에 -8.7%까지 다시 내려갔다."
     },
     "hyp_tags": [
       "m2_control"
@@ -1509,7 +1501,7 @@
         "start": "2021-03-03",
         "ongoing": false
       },
-      "takeaway": "정책 모멘텀+분할 상장은 따상의 공식이지만 1년 후 평균 회귀."
+      "takeaway": "첫날 공모가 대비 +160.0%로 마친 뒤 30일 안 최저는 첫날 종가 대비 -32.2%(D+20)였다. 그 뒤 D+180에는 +63.6%, 1년 뒤에는 -12.4%로 방향이 여러 번 바뀌었다."
     },
     "hyp_tags": [
       "m2"
@@ -1532,8 +1524,8 @@
     "limit_up_day1": false,
     "ipo_regime": "pre_2023_06",
     "ipo_price_source": "https://www.newsis.com/view/NISX20210810_0001543977; https://fchart.stock.naver.com/sise.nhn?symbol=259960&timeframe=day&count=3000&requestType=0",
-    "description_ko": "배틀그라운드 개발사 크래프톤 상장. 공모가 498,000원으로 역대 최고가, 시초가 448,500원으로 공모가 하회. **따상 시대의 종언을 알린 IPO** — 시장 침체 신호로 해석.",
-    "description_en": "Krafton (PUBG developer) listed at then-record offering price ₩498,000 but opened below it — marking the end of Korea's IPO mania.",
+    "description_ko": "배틀그라운드 개발사 크래프톤 상장. 공모가 498,000원, 시초가 448,500원으로 공모가를 밑돌았고 첫날 종가는 454,000원(공모가 대비 -8.8%).",
+    "description_en": "Krafton (PUBG developer) listed at ₩498,000, opened below it at ₩448,500 and closed at ₩454,000 (-8.8% vs offering price).",
     "energy_impact": false,
     "scale": "micro",
     "attribution": {
@@ -1555,11 +1547,9 @@
       "why": "고평가 + 게임주 피로감 + 2021 후반 시장 둔화의 결합.",
       "duration": {
         "start": "2021-07-27",
-        "bottom": "2023-10-04",
-        "bottom_label": "종가 146,500원 — 공모가 대비 -70.6% 저점",
         "ongoing": true
       },
-      "takeaway": "역대 최고 공모가는 종종 시장 고점의 후행 신호이다."
+      "takeaway": "첫날 종가가 공모가 대비 -8.8%였고, 첫날 종가 대비로는 D+30 +4.6%, 1년 뒤 -44.3%였다. 같은 1년 동안 KOSPI는 -23.9%였다."
     },
     "hyp_tags": [
       "m2_control"
@@ -1602,14 +1592,18 @@
     ],
     "summary": {
       "what": "상장 한달여 만에 경영진 스톡옵션 매도 → 카카오 신뢰 위기.",
-      "why": "자회사 분리 상장의 정점에서 도덕적 해이가 그룹 전체 디스카운트로 전이.",
+      "why": "카카오뱅크(2021-08-06)에 이어 카카오 자회사가 상장한 지 한 달여 만에 경영진이 주식을 팔아 도덕적 해이 논란이 일었다.",
       "duration": {
         "start": "2021-11-03",
-        "bottom": "2022-10-26",
-        "bottom_label": "2022년 저점 종가 33,850원 — 데이터센터 화재+금리+신뢰 위기 삼중타",
-        "ongoing": false
+        "ongoing": false,
+        "milestones": [
+          {
+            "date": "2021-12-10",
+            "label": "경영진 스톡옵션 매도"
+          }
+        ]
       },
-      "takeaway": "IPO 직후 내부자 매도는 신뢰 자본을 영구 훼손한다."
+      "takeaway": "1년 뒤 카카오페이는 첫날 종가 대비 -80.4%, 모회사 카카오는 -60.8%, KOSPI는 -22.7%였다. 스톡옵션 매도 논란, 금리 상승, 데이터센터 화재(M004)가 같은 1년에 겹쳐 원인을 나눠 볼 수 없다."
     },
     "hyp_tags": [
       "m2_control"
@@ -1657,7 +1651,7 @@
         "start": "2016-11-18",
         "ongoing": false
       },
-      "takeaway": "투자자 회수형 IPO는 구주매출 비중을 확인하라."
+      "takeaway": "첫날 종가는 공모가 대비 +19.7%였고, 1년 뒤에는 확보된 첫 종가(2016-11-22) 대비 -6.1%였다. 공모 물량 전체가 구주매출이었던 사례지만, 구주매출 비중과 수익률의 관계는 1건으로 말할 수 없다."
     },
     "hyp_tags": [
       "m2_control"
@@ -1703,11 +1697,9 @@
       "why": "고평가 + 테마주 단기 쏠림의 결합 — M020 하이브처럼 장중 고점을 지키지 못하고 시초가 아래로 마감.",
       "duration": {
         "start": "2023-10-05",
-        "bottom": "2023-10-27",
-        "bottom_label": "종가 32,300원 — 첫날 종가 대비 -37.2% 저점",
         "ongoing": false
       },
-      "takeaway": "테마형 IPO는 급등 출발 직후 몇 주가 위험하다 — 다만 12/20에는 종가 121,800원으로 재급등해 변동성은 양방향이었다."
+      "takeaway": "첫날 종가 대비 -37.2%(D+22)까지 내렸다가 43일 뒤 회복했고, 2023-12-20에는 +137.0%(121,800원)까지 올랐다. 석 달 안에 위아래로 크게 움직인 1건의 기록이다."
     },
     "hyp_tags": [],
     "slug": "doosan-robotics-ipo-limit-up-then-2023"
@@ -1753,7 +1745,7 @@
         "start": "2023-11-17",
         "ongoing": false
       },
-      "takeaway": "물적분할 발표(M010 LG화학·M016 SK이노)와 구분할 것 — 이 사건은 자회사 IPO다."
+      "takeaway": "D+30에 첫날 종가 대비 +272.4%, 1년 뒤 +55.2%였다. 같은 1년 동안 모회사 에코프로는 -52.5%, 2차전지 ETF는 -38.7%였다. 자회사 상장이라 물적분할 발표(M010·M016)와는 유형이 다르다."
     },
     "hyp_tags": [],
     "slug": "ecopro-materials-ipo-2023"
@@ -1799,7 +1791,7 @@
         "start": "2024-04-22",
         "ongoing": true
       },
-      "takeaway": "승계 + 분할 상장 결합은 한국형 가치 재평가의 공식."
+      "takeaway": "첫날 공모가 대비 +96.5%로 마친 뒤 30일 안 최저는 첫날 종가 대비 -23.0%(D+21)였다. 246일 뒤 첫날 종가를 처음 회복했지만 D+296에 -20.8%까지 다시 내려갔다. 모회사 HD현대는 1년 뒤 +29.1%로 삼성중공업(+53.4%)보다 낮고 KOSPI(-5.7%)보다 높았다."
     },
     "hyp_tags": [],
     "slug": "hd-hyundai-marine-solution-ipo-2024"

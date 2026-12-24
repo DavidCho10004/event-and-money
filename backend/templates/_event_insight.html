@@ -1,0 +1,60 @@
+{# 결론 문장 → 근거 카드 → 같은 유형 비교 → 겹친 사건·주의. 숫자는 전부 services/event_insight.py가 DB에서 계산 #}
+{% import "_return_cell.html" as rc with context %}
+<div class="headline">{% for sentence in insight.sentences %}<p>{{ sentence }}</p>{% endfor %}</div>
+
+<div class="fact-grid">
+    {% for card in insight.facts.cards %}
+    <div class="fact-card">
+        <div class="fact-label">{{ card.label }}</div>
+        {% for r in card.rows %}
+        <div class="fact-row{{ ' fact-lead' if loop.first else '' }}">
+            <span class="fact-name">{{ r.name }}</span>
+            <span class="fact-value {{ rc.value_class(r.value) if r.value is not none else 'neutral' }}">{{ r.text }}</span>
+            {% if r.note %}<span class="fact-note">{{ r.note }}</span>{% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endfor %}
+</div>
+<p class="fine">
+    {{ insight.facts.base }} · 30일 최저 = 사건일부터 30일 안 가장 낮은 종가(고점 대비 낙폭이 아님) · 회복 = 그 최저점 뒤 처음 기준가 이상으로 마감한 날(하루만 넘어도 포함하고, 뒤에 다시 뚜렷하게 내렸으면 함께 적는다).
+    {% if event.scale != 'micro' %}한국 장 마감 뒤에 알려진 해외 사건은 KOSPI의 첫 반응이 D+1에 나타난다.{% endif %}<br>
+    기준 종가일:
+    {% for b in base_dates %}{{ b.name }} {{ b.date or '미확보' }}{% if b.note %}({{ b.note }}){% endif %}{% if not loop.last %} · {% endif %}{% endfor %}
+</p>
+
+<div class="context-box">
+    <p><b>같은 유형과 비교</b> {{ insight.peers.text }}</p>
+    {% if insight.peers.rows|length > 1 %}
+    <details>
+        <summary>{{ insight.peers.label }} 사건 {{ insight.peers.rows|length }}건 보기</summary>
+        <ul class="peer-list">
+            {% for r in insight.peers.rows %}
+            <li>
+                <span class="peer-value {{ rc.value_class(r.low_pct) if r.low_pct is not none else 'neutral' }}">{{ format_value(r.low_pct, 'pct', 1) if r.low_pct is not none else '미확보' }}</span>
+                {% if r.is_self %}<b>{{ r.name }}</b> <span class="muted">(이 사건{% if r.base_note %}, {{ r.base_note }}{% endif %})</span>
+                {% else %}<a href="/event/{{ r.slug }}">{{ r.name }}</a> <span class="muted">{{ r.date.year }}{% if r.base_note %} · {{ r.base_note }}{% endif %}</span>
+                <a class="vs" href="/compare?a={{ event.id }}&b={{ r.id }}">비교</a>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        <p class="fine">값 = {{ 'S&P 500' if event.scale != 'micro' else '각 사건의 대표 종목(직접영향 첫 종목)' }}의 30일 안 최저. 위에서부터 깊은 순.</p>
+    </details>
+    {% endif %}
+
+    {% if insight.overlaps %}
+    <p style="margin-top:8px;"><b>겹친 사건</b> 1년 수치에는 뒤이어 시작된 {{ insight.nearby_scope }} {{ insight.overlaps|length }}건의 영향이 섞여 있을 수 있다:
+        {% for o in insight.overlaps %}<a href="/event/{{ o.slug }}">{{ o.name }}</a> <span class="muted">D+{{ o.days }}{% if o.in_shock %}, 30일 수치에도 섞임{% endif %}{% if o.relation %}, {{ o.relation }}{% endif %}</span>{% if not loop.last %} · {% endif %}{% endfor %}
+    </p>
+    {% else %}
+    <p style="margin-top:8px;"><b>겹친 사건</b> 이후 1년 안에 시작된 {{ insight.nearby_scope }}은 이 앱의 목록에 없다. 다른 영향까지 없다는 뜻은 아니다.</p>
+    {% endif %}
+    {% if insight.prior %}
+    <p style="margin-top:8px;"><b>먼저 시작된 사건</b> 이 사건 전 1년 안에 시작된 {{ insight.nearby_scope }} {{ insight.prior|length }}건. 영향이 이때까지 남아 있었는지는 이 자료로 알 수 없다:
+        {% for o in insight.prior %}<a href="/event/{{ o.slug }}">{{ o.name }}</a> <span class="muted">{{ -o.days }}일 전{% if o.relation %}, {{ o.relation }}{% endif %}</span>{% if not loop.last %} · {% endif %}{% endfor %}
+    </p>
+    {% endif %}
+    {% for n in insight.notes %}
+    <p class="caution"><b>주의</b> {{ n }}</p>
+    {% endfor %}
+</div>

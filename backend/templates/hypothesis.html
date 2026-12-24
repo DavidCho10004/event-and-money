@@ -1,348 +1,115 @@
 {% extends "base.html" %}
-{% block title %}5대 가설 검증 — Event & Money{% endblock %}
-{% block og_title %}5대 가설 검증 — Event & Money{% endblock %}
-{% block og_description %}회복 가속·에너지 의존·파급 시차·학습 효과·한국 프리미엄을 데이터로 검증{% endblock %}
+{% block title %}가설 검증 — Event & Money{% endblock %}
+{% block og_title %}가설 {{ r['items']|length }}개를 데이터로 검정하면 — Event & Money{% endblock %}
+{% block og_description %}{% for label, _ in r.labels %}{{ label }} {{ r.counts[label] }}{% if not loop.last %} · {% endif %}{% endfor %}. 결론보다 표본 수와 한계를 먼저 봅니다.{% endblock %}
 {% block content %}
-<h1>5대 가설 검증</h1>
-<div style="background:#fdecea; border:1px solid #f5b7b1; border-radius:6px; padding:10px 14px; font-size:13px; color:#922b21; margin-bottom:14px;">
-    <b>재검증 중 (2026-12-24)</b> 수익률 기준가를 사건 전일 종가로 바꿨습니다.
-    아래 판정은 표본 수와 통계 검정을 반영하기 전의 결과이니 인용하지 마세요.
-</div>
-<p style="color:#666; font-size:13px; margin-bottom:15px;">
-    🌍 매크로 사건 <strong>{{ r.macro_n }}건</strong>의 수익률 데이터로 핵심 가설을 검증합니다.
-    모든 수치는 DB에서 실시간 산출 — 데이터가 갱신되면 결과도 갱신됩니다.
-    기준 자산: S&P 500 (^GSPC), Adjusted Close.
-</p>
-<p style="background:#eaf2f8; border:1px solid #aed6f1; border-radius:4px; padding:8px 12px; font-size:12px; color:#1f618d; margin-bottom:18px;">
-    🏢 마이크로 사건 <strong>{{ r.micro_n }}건</strong>은 페이지 하단의
-    <a href="#micro">마이크로 가설 3종</a>(물적분할 디스카운트·따상 트라우마·오너 리스크 회복)으로 별도 분석합니다.
+{% from "_hypothesis_card.html" import card, badge with context %}
+
+<h1>가설 {{ r['items']|length }}개, 데이터로 검정하기</h1>
+<p class="hyp-lead">
+    세계적 사건 {{ r.macro_n }}건과 한국 기업 사건 {{ r.micro_n }}건으로 질문 {{ r['items']|length }}개를 검정했습니다.
+    결과는 {% for label, _ in r.labels %}<b>{{ label }} {{ r.counts[label] }}개</b>{% if not loop.last %}, {% endif %}{% endfor %}입니다.
 </p>
 
-{% macro verdict_badge(v) %}
-    {% if v == '지지' %}<span class="vd vd-support">✓ 지지</span>
-    {% elif v == '기각 방향' %}<span class="vd vd-reject">✗ 기각 방향</span>
-    {% elif v == '혼재' %}<span class="vd vd-mixed">~ 혼재</span>
-    {% else %}<span class="vd vd-na">? {{ v }}</span>{% endif %}
-{% endmacro %}
-
-<!-- 가설 1 -->
-<div class="hyp-card">
-    <h2>가설 1. 회복 속도 가속화 {{ verdict_badge(r.h1.verdict) }}</h2>
-    <p class="hyp-q">시장의 충격 후 회복 속도가 시대별로 빨라지고 있는가?</p>
-    <p class="hyp-method">방법: D+30에 하락(음수)했던 사건을 시대 3구간으로 나눠, D+180 시점에 플러스 전환된 비율 비교.</p>
-    <table class="hyp-table">
-        <thead><tr><th>시대</th><th>충격 사건 n</th><th>D+180 회복</th><th>회복률</th><th>평균 D+30</th><th>평균 D+180</th></tr></thead>
-        <tbody>
-        {% for row in r.h1.rows %}
-        <tr>
-            <td>{{ row.era }}</td>
-            <td>{{ row.n }}</td>
-            <td>{{ row.recovered_n }}</td>
-            <td>{% if row.recovered_pct is not none %}{{ row.recovered_pct }}%{% else %}—{% endif %}</td>
-            <td>{% if row.avg_d30 is not none %}{{ row.avg_d30 }}%{% else %}—{% endif %}</td>
-            <td>{% if row.avg_d180 is not none %}{{ row.avg_d180 }}%{% else %}—{% endif %}</td>
-        </tr>
-        {% endfor %}
-        </tbody>
-    </table>
-    <p class="hyp-note">⚠ 시대별 표본이 작아(구간당 2~6건) 통계적 확정이 어려움. 사건 추가 시 재검증.</p>
-</div>
-
-<!-- 가설 2 -->
-<div class="hyp-card">
-    <h2>가설 2. 에너지 의존도 {{ verdict_badge(r.h2.verdict) }}</h2>
-    <p class="hyp-q">에너지 공급 차질을 동반한 사건만 장기(D+365) 영향을 미치는가?</p>
-    <table class="hyp-table">
-        <thead><tr><th>그룹</th><th>n</th><th>D+180 평균</th><th>D+180 중앙값</th><th>D+365 평균</th><th>D+365 중앙값</th></tr></thead>
-        <tbody>
-        <tr>
-            <td>⚡ 에너지 차질</td>
-            <td>{{ r.h2.groups.energy.n }}</td>
-            <td>{{ r.h2.groups.energy.mean_d180 }}%</td>
-            <td>{{ r.h2.groups.energy.median_d180 }}%</td>
-            <td>{{ r.h2.groups.energy.mean_d365 }}%</td>
-            <td>{{ r.h2.groups.energy.median_d365 }}%</td>
-        </tr>
-        <tr>
-            <td>일반 사건</td>
-            <td>{{ r.h2.groups.non_energy.n }}</td>
-            <td>{{ r.h2.groups.non_energy.mean_d180 }}%</td>
-            <td>{{ r.h2.groups.non_energy.median_d180 }}%</td>
-            <td>{{ r.h2.groups.non_energy.mean_d365 }}%</td>
-            <td>{{ r.h2.groups.non_energy.median_d365 }}%</td>
-        </tr>
-        </tbody>
-    </table>
-    <p class="hyp-note">에너지 차질 사건의 1년 후 수익률이 일반 사건보다 낮으면 가설 지지.</p>
-</div>
-
-<!-- 가설 3 (정밀: 일별 lead-lag CCF) -->
-<div class="hyp-card">
-    <h2>가설 3. 파급 체인 시차 {{ verdict_badge(r.h3.verdict) }}</h2>
-    <p class="hyp-q">1차 변인(유가) → 2차 변인(주가) 사이에 일관된 시차가 존재하는가?</p>
-    <p class="hyp-method">방법: 각 매크로 사건 D±45 거래일 윈도우에서 유가(CL=F)·S&P500(^GSPC)의 일별 로그수익률 → 교차상관함수(CCF) 계산. 사건 {{ r.h3.n_events }}건 평균.</p>
-
-    {% if r.h3.peak %}
-    <p>
-        가장 강한 평균 상관:
-        <strong>lag = {% if r.h3.peak.lag > 0 %}+{% endif %}{{ r.h3.peak.lag }}일</strong>,
-        평균 상관계수 = <strong>{{ '%+.3f'|format(r.h3.peak.avg_corr) }}</strong>
-    </p>
-
-    <div class="ccf-chart">
-        <div class="ccf-y-label">평균 상관 (사건 평균, lag별)</div>
-        {% set max_abs = namespace(v=0.01) %}
-        {% for row in r.h3.avg_ccf %}{% if row.avg_corr is not none %}{% if row.avg_corr|abs > max_abs.v %}{% set max_abs.v = row.avg_corr|abs %}{% endif %}{% endif %}{% endfor %}
-        <div class="ccf-bars">
-            {% for row in r.h3.avg_ccf %}
-            <div class="ccf-bar-col">
-                {% if row.avg_corr is none %}
-                <div class="ccf-bar-na"></div>
-                {% else %}
-                {% set h = ((row.avg_corr|abs) / max_abs.v * 100)|round(0) %}
-                {% set is_peak = row.lag == r.h3.peak.lag %}
-                {% if row.avg_corr >= 0 %}
-                <div class="ccf-bar-pos {{ 'ccf-peak' if is_peak else '' }}" style="height:{{ h }}%;"
-                     title="lag={{ row.lag }}일 corr={{ '%+.3f'|format(row.avg_corr) }}"></div>
-                {% else %}
-                <div class="ccf-bar-neg {{ 'ccf-peak' if is_peak else '' }}" style="height:{{ h }}%;"
-                     title="lag={{ row.lag }}일 corr={{ '%+.3f'|format(row.avg_corr) }}"></div>
-                {% endif %}
-                {% endif %}
-                <div class="ccf-x-tick">{% if row.lag == 0 %}0{% elif row.lag in [-10, -5, 5, 10] %}{{ row.lag }}{% endif %}</div>
-            </div>
-            {% endfor %}
-        </div>
-        <div class="ccf-x-label">lag (일) — 음수: 주가 선행 | 양수: 유가 선행</div>
-    </div>
-
-    <table class="hyp-table" style="margin-top:14px;">
-        <thead><tr><th>lag (일)</th><th>평균 상관</th><th>n</th></tr></thead>
-        <tbody>
-        {% for row in r.h3.avg_ccf %}
-            {% if row.avg_corr is not none and (row.lag == r.h3.peak.lag or row.lag in [-5, 0, 5]) %}
-            <tr {% if row.lag == r.h3.peak.lag %}style="font-weight:600;background:#fef9e7;"{% endif %}>
-                <td>{% if row.lag > 0 %}+{% endif %}{{ row.lag }}</td>
-                <td class="{{ 'positive' if row.avg_corr > 0 else 'negative' }}">{{ '%+.3f'|format(row.avg_corr) }}</td>
-                <td>{{ row.n }}</td>
-            </tr>
-            {% endif %}
-        {% endfor %}
-        </tbody>
-    </table>
-    {% else %}
-    <p style="color:#999;">데이터 부족</p>
-    {% endif %}
-    <p class="hyp-note">{{ r.h3.note }}</p>
-</div>
-
-<!-- 가설 4 -->
-<div class="hyp-card">
-    <h2>가설 4. 학습 효과 {{ verdict_badge(r.h4.verdict) }}</h2>
-    <p class="hyp-q">유사 사건이 반복되면 초기 하락폭(D+30)이 줄어드는가?</p>
-    <p>같은 유형(sub_type) 그룹 {{ r.h4.total }}개 중 <strong>{{ r.h4.support }}개</strong>에서 후행 사건의 충격 완화 확인.</p>
-    {% for g in r.h4.groups %}
-    <div class="h4-group">
-        <strong>{{ g.sub_type }}</strong>
-        {% if g.trend == '완화' %}<span class="vd vd-support">완화</span>
-        {% elif g.trend == '심화' %}<span class="vd vd-reject">심화</span>{% endif %}
-        <table class="hyp-table compact">
-            <tbody>
-            {% for e in g.events %}
-            <tr>
-                <td style="text-align:left;"><a href="/event/{{ e.id }}">{{ e.id }}</a> {{ e.name }} ({{ e.year }})</td>
-                <td>{% if e.d30 is not none %}{{ '%+.2f'|format(e.d30) }}%{% else %}데이터 미확보{% endif %}</td>
-            </tr>
-            {% endfor %}
-            </tbody>
-        </table>
-    </div>
+<ol class="hyp-index">
+    {% for h in r['items'] %}
+    <li><a href="#{{ h.id }}">{{ h.title }}</a>{{ badge(h.verdict) }}</li>
     {% endfor %}
+</ol>
+
+<div class="hyp-caution">
+    <b>읽기 전에</b>
+    <ul>
+        <li>{{ r.family.n_tests }}개를 함께 검정하므로, 실제로는 아무 효과가 없어도 하나 이상이 우연히 p&lt;{{ r.family.alpha }}가 될 확률이
+            약 {{ '%.0f'|format(r.family.any_false_pct) }}%입니다(서로 독립일 때). 이를 보정한 기준은 p&lt;{{ '%.5f'|format(r.family.bonferroni) }}입니다.</li>
+        <li>지표 정의는 이전 결과를 본 뒤에 정했습니다. 사전등록한 검정이 아니므로 새 사건으로 다시 확인해야 합니다.</li>
+    </ul>
+    <details>
+        <summary>판정 {{ r.labels|length }}가지의 뜻</summary>
+        <dl class="hyp-legend">
+            {% for label, meaning in r.labels %}<dt>{{ badge(label) }}</dt><dd>{{ meaning }}</dd>{% endfor %}
+        </dl>
+    </details>
 </div>
 
-<!-- 가설 5 -->
-<div class="hyp-card">
-    <h2>가설 5. 한국 프리미엄 (과잉반응) {{ verdict_badge(r.h5.verdict) }}</h2>
-    <p class="hyp-q">KOSPI가 S&P 500보다 과잉반응하는 경향이 있는가?</p>
-    <p>
-        비교 가능 사건 {{ r.h5.n }}건 중 <strong>{{ r.h5.over_n }}건({{ r.h5.over_pct }}%)</strong>에서
-        |KOSPI D+30| &gt; |S&P D+30|.
-        평균 진폭 비율(|KOSPI|/|S&P|): <strong>{{ r.h5.amp_ratio }}배</strong>
-    </p>
-    <div class="hyp-scroll">
-    <table class="hyp-table">
-        <thead><tr><th>사건</th><th>연도</th><th>KOSPI D+30</th><th>S&P D+30</th><th>과잉반응</th></tr></thead>
-        <tbody>
-        {% for row in r.h5.rows %}
-        <tr>
-            <td style="text-align:left;"><a href="/event/{{ row.id }}">{{ row.id }}</a> {{ row.name }}</td>
-            <td>{{ row.year }}</td>
-            <td class="{{ 'positive' if row.kospi > 0 else 'negative' }}">{{ '%+.2f'|format(row.kospi) }}%</td>
-            <td class="{{ 'positive' if row.spx > 0 else 'negative' }}">{{ '%+.2f'|format(row.spx) }}%</td>
-            <td>{{ '🔴' if row.overreact else '—' }}</td>
-        </tr>
-        {% endfor %}
-        </tbody>
-    </table>
-    </div>
-    <p class="hyp-note">건수 기준 50%지만 진폭 비율이 1을 크게 넘으면 "움직일 때는 크게 움직인다"는 부분 지지로 해석 가능.</p>
-</div>
+<h2 class="hyp-group">세계적 사건과 시장</h2>
+{% for h in r.macro_items %}{{ card(h) }}{% endfor %}
 
-<hr id="micro" style="margin:30px 0; border:none; border-top:2px solid #e0e0e0;">
-<h2 style="margin-bottom:6px;">🏢 마이크로 가설 (한국 사건)</h2>
-<p style="color:#666; font-size:13px; margin-bottom:15px;">
-    마이크로 사건 {{ r.micro_n }}건 중 한국 자본시장 핵심 패턴 3가지를 검증.
-    기준 벤치마크: KOSPI (^KS11). 한국 개별주 가격이 채워지면 자동 갱신됩니다.
+<h2 class="hyp-group" id="micro">한국 기업 사건</h2>
+{% for h in r.micro_items %}{{ card(h) }}{% endfor %}
+
+<p class="hyp-foot">
+    기준가는 사건 전일 종가, 데이터 기준일은 {{ r.data_end }}입니다. 신뢰구간은 부트스트랩, p값은 순열검정 또는 부호검정으로 구했습니다.
+    출처: Yahoo Finance.
 </p>
-
-<!-- 마이크로 가설 1: 물적분할 디스카운트 -->
-<div class="hyp-card hyp-micro">
-    <h2>마이크로 가설 1. 물적분할 디스카운트 {{ verdict_badge(r.m1.verdict) }}</h2>
-    <p class="hyp-q">자회사 분할 상장 발표는 모회사 주가를 KOSPI 대비 디스카운트시키는가?</p>
-    <p class="hyp-method">방법: 분할 발표일 기준 모회사의 KOSPI 대비 초과수익률을 D+1·D+7·D+30·D+180에서 평균.</p>
-    <div class="hyp-scroll">
-    <table class="hyp-table">
-        <thead><tr><th>사건</th><th>모회사</th><th>D+1 초과</th><th>D+7 초과</th><th>D+30 초과</th><th>D+180 초과</th></tr></thead>
-        <tbody>
-        {% for row in r.m1.rows %}
-        <tr>
-            <td style="text-align:left;"><a href="/event/{{ row.id }}">{{ row.id }}</a></td>
-            <td style="text-align:left;">{{ row.parent }}</td>
-            {% for p in ["D+1","D+7","D+30","D+180"] %}
-                {% set v = row.periods[p].excess %}
-                {% if v is none %}
-                <td style="color:#ccc;">—</td>
-                {% elif v > 0 %}
-                <td class="positive">+{{ '%.2f'|format(v) }}%</td>
-                {% else %}
-                <td class="negative">{{ '%.2f'|format(v) }}%</td>
-                {% endif %}
-            {% endfor %}
-        </tr>
-        {% endfor %}
-        <tr style="font-weight:600; background:#f8f8f8;">
-            <td colspan="2">평균 (n={{ r.m1.rows|length }})</td>
-            {% for p in ["D+1","D+7","D+30","D+180"] %}
-                {% set v = r.m1.avg_excess[p] %}
-                {% if v is none %}
-                <td style="color:#ccc;">—</td>
-                {% elif v > 0 %}
-                <td class="positive">+{{ '%.2f'|format(v) }}%</td>
-                {% else %}
-                <td class="negative">{{ '%.2f'|format(v) }}%</td>
-                {% endif %}
-            {% endfor %}
-        </tr>
-        </tbody>
-    </table>
-    </div>
-    <p class="hyp-note">{{ r.m1.note }}</p>
-</div>
-
-<!-- 마이크로 가설 2: 따상 트라우마 -->
-<div class="hyp-card hyp-micro">
-    <h2>마이크로 가설 2. 따상 트라우마 {{ verdict_badge(r.m2.verdict) }}</h2>
-    <p class="hyp-q">첫날 따상 마감 IPO는 D+30 시점에 평균 회귀(KOSPI 대비 underperform)하는가?</p>
-    <p class="hyp-method">방법: 따상 그룹 5건과 따상 실패 대조군(크래프톤) 1건의 D+30 초과수익률(IPO 종목 − KOSPI) 비교.</p>
-
-    <h3 style="font-size:14px; margin:10px 0 4px;">따상 마감 그룹 (avg D+30 초과: {% if r.m2.limit_up.avg_excess_d30 is not none %}{{ '%+.2f'|format(r.m2.limit_up.avg_excess_d30) }}%{% else %}—{% endif %})</h3>
-    <div class="hyp-scroll">
-    <table class="hyp-table compact">
-        <tbody>
-        {% for c in r.m2.limit_up.cases %}
-        <tr>
-            <td style="text-align:left;"><a href="/event/{{ c.id }}">{{ c.id }}</a> {{ c.name }}</td>
-            <td>종목 D+30: {% if c.d30_stock is not none %}{{ '%+.2f'|format(c.d30_stock) }}%{% else %}—{% endif %}</td>
-            <td>KOSPI: {% if c.d30_bench is not none %}{{ '%+.2f'|format(c.d30_bench) }}%{% else %}—{% endif %}</td>
-            <td>{% if c.excess is none %}<span style="color:#ccc;">—</span>{% elif c.excess > 0 %}<span class="positive">+{{ '%.2f'|format(c.excess) }}%p</span>{% else %}<span class="negative">{{ '%.2f'|format(c.excess) }}%p</span>{% endif %}</td>
-        </tr>
-        {% endfor %}
-        </tbody>
-    </table>
-    </div>
-
-    <h3 style="font-size:14px; margin:10px 0 4px;">대조군 — 따상 실패</h3>
-    <div class="hyp-scroll">
-    <table class="hyp-table compact">
-        <tbody>
-        {% for c in r.m2.no_limit_up.cases %}
-        <tr>
-            <td style="text-align:left;"><a href="/event/{{ c.id }}">{{ c.id }}</a> {{ c.name }}</td>
-            <td>종목 D+30: {% if c.d30_stock is not none %}{{ '%+.2f'|format(c.d30_stock) }}%{% else %}—{% endif %}</td>
-            <td>KOSPI: {% if c.d30_bench is not none %}{{ '%+.2f'|format(c.d30_bench) }}%{% else %}—{% endif %}</td>
-            <td>{% if c.excess is none %}<span style="color:#ccc;">—</span>{% elif c.excess > 0 %}<span class="positive">+{{ '%.2f'|format(c.excess) }}%p</span>{% else %}<span class="negative">{{ '%.2f'|format(c.excess) }}%p</span>{% endif %}</td>
-        </tr>
-        {% endfor %}
-        </tbody>
-    </table>
-    </div>
-    <p class="hyp-note">{{ r.m2.note }}</p>
-</div>
-
-<!-- 마이크로 가설 3: 오너 리스크 회복 시간 -->
-<div class="hyp-card hyp-micro">
-    <h2>마이크로 가설 3. 오너 리스크 회복 시간 {{ verdict_badge(r.m3.verdict) }}</h2>
-    <p class="hyp-q">오너/기업 책임 비중 70%+ 사건의 초기 충격은 D+180에 회복되는가?</p>
-    <p class="hyp-method">방법: 직접영향 자산의 KOSPI 대비 초과수익률 D+30 → D+180 변화량 측정. 평균 +2%p 이상 개선 시 회복.</p>
-    <p>회복 사례: <strong>{{ r.m3.recovered }} / {{ r.m3.n }}</strong>건 (평균 초과: D+30 {% if r.m3.avg_ex30 is not none %}{{ '%+.2f'|format(r.m3.avg_ex30) }}%p{% else %}—{% endif %} → D+180 {% if r.m3.avg_ex180 is not none %}{{ '%+.2f'|format(r.m3.avg_ex180) }}%p{% else %}—{% endif %})</p>
-    <div class="hyp-scroll">
-    <table class="hyp-table">
-        <thead><tr><th>사건</th><th>D+30 초과</th><th>D+180 초과</th><th>판정</th></tr></thead>
-        <tbody>
-        {% for row in r.m3.rows %}
-        <tr>
-            <td style="text-align:left;"><a href="/event/{{ row.id }}">{{ row.id }}</a> {{ row.name }}</td>
-            <td>{% if row.ex30 is none %}<span style="color:#ccc;">—</span>{% elif row.ex30 > 0 %}<span class="positive">+{{ '%.2f'|format(row.ex30) }}%p</span>{% else %}<span class="negative">{{ '%.2f'|format(row.ex30) }}%p</span>{% endif %}</td>
-            <td>{% if row.ex180 is none %}<span style="color:#ccc;">—</span>{% elif row.ex180 > 0 %}<span class="positive">+{{ '%.2f'|format(row.ex180) }}%p</span>{% else %}<span class="negative">{{ '%.2f'|format(row.ex180) }}%p</span>{% endif %}</td>
-            <td>
-                {% if row.recovery == '회복' %}<span class="vd vd-support">회복</span>
-                {% elif row.recovery == '정체' %}<span class="vd vd-mixed">정체</span>
-                {% elif row.recovery == '부진 지속' %}<span class="vd vd-reject">부진 지속</span>
-                {% else %}<span style="color:#ccc;">—</span>{% endif %}
-            </td>
-        </tr>
-        {% endfor %}
-        </tbody>
-    </table>
-    </div>
-    <p class="hyp-note">{{ r.m3.note }}</p>
-</div>
 
 <style>
-    .hyp-micro { border-left:3px solid #8e44ad; }
-    .hyp-card {
-        background:#fff; border:1px solid #e0e0e0; border-radius:6px;
-        padding:16px 18px; margin-bottom:18px;
-    }
-    .hyp-card h2 { margin-top:0; }
-    .hyp-q { font-size:13px; color:#555; font-style:italic; margin-bottom:8px; }
-    .hyp-method { font-size:12px; color:#888; margin-bottom:8px; }
-    .hyp-note { font-size:12px; color:#996515; background:#fffaf0; padding:6px 10px; border-radius:4px; margin-top:8px; }
-    .hyp-table { width:auto; min-width:60%; }
-    .hyp-table th, .hyp-table td { padding:5px 12px; font-size:12px; }
-    .hyp-table.compact td { padding:3px 10px; font-size:12px; }
-    .hyp-scroll { overflow-x:auto; }
-    .h4-group { margin:10px 0; }
+    .hyp-lead { font-size:14px; line-height:1.7; margin-bottom:12px; }
+    .hyp-index { list-style:none; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 28px;
+                 background:#fff; border:1px solid #e0e0e0; border-radius:6px; padding:8px 16px; margin-bottom:12px; }
+    .hyp-index li { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:6px 0;
+                    font-size:13px; border-bottom:1px solid #f0f0f0; }
+    .hyp-caution { background:#fffaf0; border:1px solid #f0dfb8; border-radius:6px; padding:12px 16px; font-size:13px;
+                   line-height:1.7; color:#5f4a1d; }
+    .hyp-caution ul { padding-left:18px; }
+    .hyp-caution details { margin-top:6px; }
+    .hyp-legend { display:grid; grid-template-columns:max-content 1fr; gap:6px 12px; margin-top:8px; font-size:12px; }
+    .hyp-group { margin:26px 0 10px; }
 
-    .vd {
-        display:inline-block; padding:2px 10px; border-radius:12px;
-        font-size:12px; font-weight:600; vertical-align:middle; margin-left:6px;
-    }
-    .vd-support { background:#eafaf1; color:#1e8449; border:1px solid #a9dfbf; }
-    .vd-reject { background:#fdedec; color:#c0392b; border:1px solid #f5b7b1; }
-    .vd-mixed { background:#fef9e7; color:#9a7d0a; border:1px solid #f9e79f; }
-    .vd-na { background:#f4f6f6; color:#7f8c8d; border:1px solid #d5dbdb; }
+    .hyp-card { background:#fff; border:1px solid #e0e0e0; border-radius:6px; padding:16px 18px; margin-bottom:14px;
+                scroll-margin-top:10px; }
+    .hyp-head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .hyp-head h3 { font-size:16px; }
+    .hyp-q { font-size:13px; color:#666; margin:4px 0 10px; }
+    .hyp-conclusion { font-size:14px; line-height:1.75; color:#333; }
+    .hyp-conclusion b { display:block; font-size:16px; line-height:1.5; margin-bottom:4px; color:#1a1a2e; }
+    .hyp-second { font-size:13px; line-height:1.7; color:#444; margin-top:8px; padding-top:8px; border-top:1px dashed #e0e0e0; }
+    .hyp-stats { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px 18px; margin:12px 0 6px;
+                 padding:10px 12px; background:#f8f9fa; border-radius:4px; }
+    .hyp-stats dt { font-size:11px; color:#777; }
+    .hyp-stats dd { font-size:13px; font-weight:600; margin-top:2px; overflow-wrap:anywhere; }
+    .hyp-stats small { display:block; font-weight:normal; font-size:11px; color:#777; }
+    .hyp-rule { font-size:12px; color:#666; margin-bottom:8px; }
+    .hyp-card details { border-top:1px solid #eee; }
+    .hyp-card summary { cursor:pointer; font-size:13px; color:#0066cc; padding:9px 0; }
+    .hyp-card details p, .hyp-card details li { font-size:12px; color:#555; line-height:1.7; }
+    .hyp-card details ul { padding-left:18px; margin-bottom:8px; }
+    .hyp-scroll { overflow-x:auto; margin-bottom:8px; }
+    .hyp-scroll table { width:auto; min-width:60%; }
+    .hyp-scroll th, .hyp-scroll td { font-size:12px; padding:5px 10px; white-space:nowrap; }
+    .hyp-scroll .ev { text-align:left; white-space:normal; min-width:170px; }
+    /* 상자보다 넓은 표에만 스크립트가 .more를 붙인다 */
+    .hyp-scroll.more::before { content:'표를 옆으로 밀면 나머지 열이 보입니다 →'; display:block; position:sticky; left:0;
+                               font-size:11px; color:#777; padding-bottom:2px; }
+    .hyp-foot { font-size:12px; color:#777; line-height:1.7; }
 
-    /* CCF 차트 (H3 lead-lag) */
-    .ccf-chart { background:#fafafa; border:1px solid #e0e0e0; border-radius:4px; padding:10px 14px; margin-top:10px; }
-    .ccf-y-label { font-size:10px; color:#888; margin-bottom:4px; }
-    .ccf-x-label { font-size:10px; color:#888; text-align:center; margin-top:4px; }
-    .ccf-bars { display:flex; align-items:flex-end; justify-content:center; height:120px; gap:3px; border-bottom:1px solid #aaa; position:relative; }
-    .ccf-bar-col { flex:1; max-width:30px; display:flex; flex-direction:column; align-items:center; height:100%; justify-content:flex-end; position:relative; }
-    .ccf-bar-pos { width:100%; background:#c0392b; min-height:1px; border-radius:2px 2px 0 0; }
-    .ccf-bar-neg { width:100%; background:#2980b9; min-height:1px; border-radius:0 0 2px 2px; align-self:flex-start; }
-    .ccf-bar-na { width:100%; height:1px; background:#ddd; }
-    .ccf-peak { box-shadow:0 0 0 2px #f39c12; }
-    .ccf-x-tick { font-size:9px; color:#888; margin-top:2px; height:12px; }
+    .vd { flex:none; display:inline-block; padding:2px 10px; border-radius:12px; font-size:12px; font-weight:600; white-space:nowrap; }
+    .vd-support { background:#e6f5ec; color:#1b7340; border:1px solid #a9dfbf; }
+    .vd-reject { background:#f3ecf9; color:#6c3483; border:1px solid #d2b4de; }
+    .vd-unclear { background:#f1f3f4; color:#555f66; border:1px solid #cfd6da; }
+    .vd-cases { background:#fff; color:#7d6608; border:1px dashed #c9b458; }
+
+    @media (max-width: 640px) {
+        .hyp-index { grid-template-columns:minmax(0, 1fr); }
+        .hyp-stats { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+        .hyp-card { padding:14px 12px; }
+        /* 좁은 화면: 띄어쓰기에서 줄을 바꿔 판정·핵심 열까지 한눈에 들어오게 한다 */
+        .hyp-scroll table { width:100%; }
+        .hyp-scroll th, .hyp-scroll td { padding:5px 4px; white-space:normal; word-break:keep-all; }
+        .hyp-scroll .wrap { min-width:88px; }
+        .hyp-scroll .nw { white-space:nowrap; }
+        .hyp-scroll .ev { min-width:88px; word-break:normal; }
+        .hyp-card summary { padding:12px 0; }
+    }
 </style>
+<script>
+    // 표가 상자보다 넓을 때만 '옆으로 밀면' 안내를 띄운다 (접힌 칸은 펼친 뒤에야 폭을 잴 수 있다)
+    function markWideTables() {
+        document.querySelectorAll('.hyp-card details[open] .hyp-scroll').forEach(function (box) {
+            box.classList.toggle('more', box.scrollWidth > box.clientWidth + 1);
+        });
+    }
+    document.querySelectorAll('.hyp-card details').forEach(function (d) { d.addEventListener('toggle', markWideTables); });
+    window.addEventListener('resize', markWideTables);
+</script>
 {% endblock %}

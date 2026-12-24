@@ -1,92 +1,106 @@
 # Event & Money (이벤트 앤 머니)
 ## 사건이 터졌을 때, 돈은 어디로 움직이는가
 
-> **프로젝트 유형**: 실전 투자 매뉴얼 (책 + 블로그 + 웹앱)
-> **저자**: 규훈 (HD현대중공업 종합설계부 책임)
-> **시작일**: 2026년 5월
-> **GitHub**: `DavidCho10004/event-and-money`
-> **목표**: 글로벌 확장 가능한 데이터 기반 투자 콘텐츠 플랫폼
+주요 사건(전쟁, 금융위기, 팬데믹, 정책, 기업 사건)이 난 뒤 주식·원자재·환율·금리가 실제로 어떻게 움직였는지를
+같은 기준으로 재서 보여 주는 투자 매뉴얼이다. 책 원고, 블로그, 웹앱이 같은 데이터베이스를 쓴다.
+
+- **저자**: 규훈
+- **웹앱**: https://event-and-money-production.up.railway.app
+- **GitHub**: `DavidCho10004/event-and-money`
+
+이 프로젝트는 매수·매도를 권하지 않는다. "과거에 N건 중 M건이 이랬다"까지만 말하고, 표본이 작으면 작다고 적는다.
 
 ---
 
-## 프로젝트 개요
+## 담긴 데이터
 
-주요 사건(전쟁, 금융위기, 팬데믹, 정책 변동 등) 발생 시 자산군별(주식, 원유, 금, 환율, 채권 등) 가격 반응을 **단기(D+1, D+7) → 중기(D+30) → 장기(D+180, D+365)** 시간축으로 정량 분석하고, **파급 체인(1차/2차/3차 변인)**을 시각화하는 프로젝트.
+DB(`backend/db/eventandmoney.db`)에서 센 값이다. KOSPI·S&P 500 마지막 종가는 2026-12-23.
 
-### 핵심 차별점
-- 기존 책/리포트: "S&P 500이 평균 5% 하락 후 3주 만에 회복" 수준
-- **Event & Money**: 사건 유형별 × 자산군별 × 시간축별 × 파급 단계별 매트릭스
-- 실전 투자(1억 원 운용) 기록을 병행하여 이론+실전을 결합
+| 구분 | 내용 |
+|---|---|
+| 사건 57건 | 매크로 30건(전쟁 8, 금융위기 7, 정책 6, 산업 5, 팬데믹·재난 4) + 한국 기업 사건 27건(상장 12, 자본 이벤트 6, 승계 4, 오너 리스크 2, 기타 3) |
+| 자산 98개 | 주가지수 7, 원자재 5, 환율 4, 금리 2, VIX 1, 미국 ETF 19, 한국 ETF 16, 한국 주식 44 |
+| 시점 9개 | D-30, D-7, D-1, D0(사건일), D+1, D+7, D+30, D+180, D+365 |
+| 출처 | Yahoo Finance 조정 종가. 없는 한국 종목 2개(쌍용C&E, 메리츠화재)는 Naver 금융 종가 |
 
----
-
-## 기술 스택
-
-| 구성요소 | 기술 | 비고 |
-|---------|------|------|
-| 프론트엔드 | Next.js (React + TypeScript) | Vercel 배포 |
-| 백엔드 | FastAPI (Python) | REST API |
-| DB | PostgreSQL (Supabase) | 로컬은 Docker |
-| 데이터 수집 | yfinance, FRED API | 가격/경제 지표 |
-| 분석 | pandas, numpy, scipy | 수익률/상관관계 |
-| 시각화 | recharts (웹), matplotlib (분석) | |
-
-> 상세 아키텍처는 [ARCHITECTURE.md](ARCHITECTURE.md) 참조
+**수익률 정의** — 기준가는 사건(충격 개시)일 **직전 거래일 종가**다. D+N은 그 기준가에서 N일 뒤(휴장이면 다음 거래일) 종가까지의 변화다.
+예외는 직전 종가가 없는 상장 종목이다. 이때는 **상장 첫날 종가**가 기준가이고, D0만 **공모가** 대비로 잰다.
+금리는 bp, VIX는 pt, 나머지는 %. 전문은 [backend/services/return_def.py](backend/services/return_def.py), 바꾼 이유는 [docs/data_validation_log.md](docs/data_validation_log.md)에 있다.
 
 ---
 
-## 분석 대상
+## 화면
 
-- **사건 30개**: 전쟁(8), 금융위기(7), 팬데믹(4), 정책(6), 산업(5)
-- **자산 24개**: 주가지수(6), 원자재(5), 환율(4), 채권/VIX(3), 섹터ETF(7)
-- **시점 5개**: D+1, D+7, D+30, D+180, D+365
-
-> 사건/자산 상세 목록은 `data/events.json`, `data/assets.json` 참조
+| 묶음 | 주소 | 무엇을 보나 |
+|---|---|---|
+| 본편 | `/` | 사건 목록. 검색(9·11, 전쟁, B05), 충격 큰 순 정렬 |
+| | `/event/<이름>` | 사건 하나의 자산별 반응 |
+| | `/insights` | 한눈에 보는 패턴: 유형×자산 표, 우연과 견준 쏠림, 충격·회복 순위, 공모주 요약 |
+| | `/assets`, `/asset/<심볼>` | 자산 하나가 사건마다 어떻게 움직였나 |
+| | `/heatmap` | 사건×자산 색 지도 |
+| | `/compare` | 두 사건 나란히 비교 |
+| | `/hypothesis` | 가설 5개 검증 결과 |
+| 수급편 | `/supply-demand` | 투자자별 수급 추이 |
+| | `/buy-review` | 매수 전 함정 점검 |
+| | `/backtest` | 수급 전략 백테스트 |
 
 ---
 
-## 빠른 시작
+## 실행
+
+Python 3.10 이상. DB 파일이 저장소에 들어 있어 따로 만들 것이 없다.
 
 ```bash
-# 1. DB 시작
-docker-compose up -d
-
-# 2. 환경변수 설정
-cp .env.example .env
-
-# 3. 백엔드
-cd backend
 pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
-
-# 4. 프론트엔드 (Phase 2)
-cd frontend
-npm install
-npm run dev
+python -m backend.main        # http://localhost:8080
 ```
 
+## 데이터 갱신
+
+프로젝트 루트에서 **이 순서대로** 실행한다. 앞 단계 결과를 뒤 단계가 쓴다.
+
+```bash
+python -m backend.db.seed_data             # 1. events.json·assets.json → DB
+python scripts/fetch_all_prices.py         # 2. 가격 수집 (새 날짜만. 배당·분할까지 다시 맞추려면 --replace)
+python scripts/calc_all_returns.py --force # 3. 수익률 전부 다시 계산
+python scripts/generate_event_notes.py     # 4. analysis/by_event/ 사건별 노트
+python scripts/generate_asset_notes.py     # 5. analysis/by_asset/ 자산별 노트
+python -m pytest tests/ -q                 # 6. 검증 — 통과해야 커밋
+```
+
+- 새 사건·자산은 `data/events.json`, `data/assets.json`에 추가하고 1번부터 돌린다.
+- 노트의 `<!-- AUTHOR -->` 아래는 저자 글이라 다시 생성해도 지워지지 않는다.
+- 수급편 데이터는 별도 파이프라인이다: [docs/README.md](docs/README.md)
+
+## 배포
+
+`master`에 머지하면 Railway가 자동으로 다시 배포한다(설정: `railway.json`). 웹 서버는 가격을 수집하지 않고 커밋된 DB를 읽기만 한다.
+
 ---
 
-## 실행 로드맵
+## 구조
 
-- **Phase 0**: 환경 세팅 (2026.04)
-- **Phase 1**: 데이터 파이프라인 + 백엔드 API (2026.05~06)
-- **Phase 2**: 프론트엔드 MVP + 배포 (2026.07~09)
-- **Phase 3**: 핵심 기능 확장 + 블로그 (2026.10~)
-- **Phase 4**: 출판 + 글로벌 확장 (2027~)
+| 위치 | 내용 |
+|---|---|
+| `data/events.json`, `data/assets.json` | 사건·자산 원본. DB보다 이 파일이 우선이다 |
+| `backend/main.py`, `backend/routers/` | FastAPI 화면 |
+| `backend/services/` | 계산. `return_def`(정의), `event_metrics`(최저가·회복일), `stats`(검정), `cross_view`(유형·자산별 집계) |
+| `backend/templates/` | Jinja2 화면 틀 |
+| `scripts/` | 수집·계산·노트 생성 |
+| `analysis/by_event/`, `analysis/by_asset/` | 책 원고의 골격 노트 |
+| `book/`, `blog/` | 원고 |
+| `docs/` | 검증 기록, 한국 기업 사건 규칙([micro_track.md](docs/micro_track.md)), 수급편 문서 |
+| `tests/` | 자동 검증 |
+| `수급/` | 수급편 수집·백테스트 (저자 PC에서 실행) |
 
----
+`ARCHITECTURE.md`와 `Event_and_Money_프로젝트_블루프린트.md`는 초기 설계 기록이라 지금 시스템과 다르다. `frontend/`는 쓰지 않는 빈 폴더다.
 
-## 핵심 가설
+## 검증하는 가설 5개
 
-1. **회복 속도 가속화**: 시장 회복 속도가 시대별로 빨라지고 있는가?
-2. **에너지 의존도**: 에너지 공급 차질 동반 사건만 장기 영향을 미치는가?
-3. **파급 체인 시차**: 1차→2차 변인 사이에 일관된 시차가 존재하는가?
-4. **학습 효과**: 유사 사건 반복 시 초기 하락폭이 줄어드는가?
-5. **한국 프리미엄**: KOSPI가 S&P 500보다 과잉반응하는 경향이 있는가?
+1. 회복 속도 가속화: 시장 회복이 시대가 갈수록 빨라지는가
+2. 에너지 의존도: 에너지 공급 차질이 낀 사건만 오래 가는가
+3. 파급 체인 시차: 1차 변인에서 2차 변인까지 일정한 시차가 있는가
+4. 학습 효과: 비슷한 사건이 되풀이되면 초기 하락폭이 줄어드는가
+5. 한국 과잉반응: KOSPI가 S&P 500보다 더 크게 반응하는가
 
----
-
-*"사건이 터졌을 때, 당신의 돈을 지키는 데이터 기반 투자 매뉴얼"*
-
-**Event & Money** — Coming 2027
+결과는 웹앱 `/hypothesis`에 있다.
