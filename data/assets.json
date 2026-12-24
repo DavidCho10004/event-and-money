@@ -339,7 +339,7 @@
     "asset_class": "stock_kr",
     "yahoo_symbol": "004170.KS",
     "data_start": "2010-01-04",
-    "description": "신세계그룹 지주격 (백화점·스타벅스 등)"
+    "description": "신세계그룹 백화점 계열. 스타벅스코리아 지분 67.5%는 신세계가 아니라 이마트(139480) 보유"
   },
   {
     "symbol": "139480.KS",
@@ -393,7 +393,7 @@
     "asset_class": "stock_kr",
     "yahoo_symbol": "020560.KS",
     "data_start": "2010-01-04",
-    "description": "아시아나항공 (2020년 대한항공 자회사화)"
+    "description": "아시아나항공. 2020-11 대한항공 인수 발표 → 2024-12 대한항공 자회사 편입 → 대한항공 흡수합병으로 2026-12-14부터 매매거래정지(상장폐지 수순)"
   },
   {
     "symbol": "089590.KS",
@@ -500,8 +500,8 @@
     "name_en": "Samsung C&T",
     "asset_class": "stock_kr",
     "yahoo_symbol": "028260.KS",
-    "data_start": "2015-09-02",
-    "description": "2015년 제일모직-삼성물산 합병 후 통합법인 (사실상 그룹 지주)"
+    "data_start": "2014-12-18",
+    "description": "구 제일모직(2014-12-18 상장) → 2015-09 삼성물산 합병 후 사명 변경. 통합법인(사실상 그룹 지주) — 구 삼성물산(000830)은 별도 상장폐지 종목으로 이 시계열에 포함되지 않음"
   },
   {
     "symbol": "207940.KS",
@@ -771,7 +771,7 @@
     "asset_class": "stock_kr",
     "yahoo_symbol": "352820.KS",
     "data_start": "2020-10-15",
-    "description": "BTS 모회사 — 따상 후 하락 (따상 트라우마의 시작)"
+    "description": "BTS 모회사 — 상장일 장중 따상 가격 터치 후 시초가 하회 마감 (따상 트라우마의 시작)"
   },
   {
     "symbol": "302440.KS",
@@ -798,7 +798,7 @@
     "asset_class": "stock_kr",
     "yahoo_symbol": "241560.KS",
     "data_start": "2016-11-18",
-    "description": "두산인프라코어 자회사, 사모펀드 회수 케이스"
+    "description": "두산인프라코어 자회사, 재무적투자자(FI) 회수형 IPO (2016-11-18 상장 — Yahoo 가격은 11-22부터, 11-18·11-21 공백)"
   },
   {
     "symbol": "454910.KS",
@@ -807,7 +807,7 @@
     "asset_class": "stock_kr",
     "yahoo_symbol": "454910.KS",
     "data_start": "2023-10-05",
-    "description": "협동로봇 — 따상 후 급락"
+    "description": "협동로봇 — 상장 첫날 급등(공모가 +97.7%) 후 급락"
   },
   {
     "symbol": "450080.KS",
@@ -816,7 +816,7 @@
     "asset_class": "stock_kr",
     "yahoo_symbol": "450080.KS",
     "data_start": "2023-11-17",
-    "description": "에코프로 양극재 전구체, 2차전지 분할 상장"
+    "description": "에코프로 양극재 전구체 자회사 (2차전지 소재 자회사 IPO)"
   },
   {
     "symbol": "443060.KS",
@@ -862,5 +862,23 @@
     "yahoo_symbol": "086520.KQ",
     "data_start": "2010-01-04",
     "description": "에코프로그룹 지주사 (코스닥 상장 — Yahoo 심볼 .KQ; 에코프로비엠·머티리얼즈 모회사)"
+  },
+  {
+    "symbol": "009540.KS",
+    "name_ko": "HD한국조선해양",
+    "name_en": "HD Korea Shipbuilding & Offshore Engineering",
+    "asset_class": "stock_kr",
+    "yahoo_symbol": "009540.KS",
+    "data_start": "2010-01-04",
+    "description": "HD현대그룹 조선 중간지주 (구 현대중공업 → 2019년 물적분할 후 존속법인)"
+  },
+  {
+    "symbol": "000060.KS",
+    "name_ko": "메리츠화재",
+    "name_en": "Meritz Fire & Marine Insurance",
+    "asset_class": "stock_kr",
+    "yahoo_symbol": "000060.KS",
+    "data_start": "2010-01-04",
+    "description": "메리츠금융지주 완전자회사 편입으로 2023-02-21 상장폐지 → Yahoo 데이터 없음, Naver 종가 폴백 (가격은 마지막 거래일 2023-01-27까지만 유효)"
   }
 ]

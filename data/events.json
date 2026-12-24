@@ -544,6 +544,7 @@
     "name_ko": "스타벅스 5·18 탱크데이 논란",
     "name_en": "Starbucks Korea 5·18 TANK DAY Controversy",
     "event_date": "2026-05-18",
+    "date_basis": "논란 발생일(5·18 당일 '탱크데이' 행사, 월요일). 출처: https://biz.sbs.co.kr/amp/article/20000311215",
     "category": "corporate_scandal",
     "sub_type": "political_backlash",
     "description_ko": "5·18 민주화운동 기념일에 스타벅스코리아가 '탱크데이' 텀블러 프로모션과 '책상에 탁!' 문구를 사용해 역사 희화화 논란. 대표 경질, 정용진 회장 사과, 시민단체 고발·경찰 병합수사로 확대.",
@@ -557,12 +558,12 @@
     },
     "attribution_rationale": "5·18 민감성·시민단체 고발(정치)이 절반 + 대표 경질·회장 사과·그룹 거버넌스 실패(오너/기업)가 절반. 거시 영향은 미미.",
     "affected_entities": [
-      "004170.KS",
       "139480.KS"
     ],
     "comparable_universe": [
       "023530.KS",
-      "069960.KS"
+      "069960.KS",
+      "004170.KS"
     ],
     "summary": {
       "what": "5·18 기념일 마케팅에서 '탱크데이'·'책상에 탁!' 문구로 역사 희화화 논란.",
@@ -573,6 +574,7 @@
       },
       "takeaway": "마이크로 사건도 정치 사건과 만나면 그룹 전체 리스크로 비화한다."
     },
+    "hyp_tags": [],
     "slug": "starbucks-korea-518-tank-day-controversy-2026"
   },
   {
@@ -580,6 +582,7 @@
     "name_ko": "한진 조현민 물컵 갑질 사건",
     "name_en": "Hanjin 'Water Cup' Gapjil Incident",
     "event_date": "2018-04-12",
+    "date_basis": "언론 최초 보도일(사건 자체는 2018-03-16 발생). 출처: https://www.newsis.com/view/NISX20180504_0000300505",
     "category": "owner_risk",
     "sub_type": "gapjil",
     "description_ko": "대한항공 조현민 전무가 광고회사 직원에게 물컵을 던졌다는 보도 이후 한진가 갑질 시리즈로 확산. 조양호 회장 일가 전반 도덕성 논란, 한진칼·대한항공 주가 충격.",
@@ -613,6 +616,9 @@
       },
       "takeaway": "오너 리스크는 그룹 지주사일수록 더 크게 반영된다."
     },
+    "hyp_tags": [
+      "m3"
+    ],
     "slug": "hanjin-water-cup-gapjil-incident-2018"
   },
   {
@@ -620,6 +626,7 @@
     "name_ko": "남양유업 갑질 음성파일 공개",
     "name_en": "Namyang Dairy 'Gapjil' Voice File Exposure",
     "event_date": "2013-05-04",
+    "date_basis": "언론 보도일(녹취 보도 2013-05-04; 파일 온라인 유포는 하루 전인 5/3 금요일). 사건 발생 요일(토) — D0 = 다음 거래일 종가, 기준가 = 직전 금요일 종가. 5/3 유포분은 기준가에 이미 섞였을 수 있음. 출처: https://www.kukinews.com/article/view/kuk201305040034 ; https://www.inews24.com/view/742997",
     "category": "owner_risk",
     "sub_type": "gapjil",
     "description_ko": "남양유업 본사 영업사원이 대리점주에게 폭언·강제 떠넘기기 한 음성파일이 공개. 사회적 분노로 불매운동 장기화, 매출·영업이익 수년간 감소.",
@@ -650,6 +657,9 @@
       },
       "takeaway": "B2C 기업의 오너 리스크는 단기 주가가 아니라 펀더멘털을 영구 훼손할 수 있다."
     },
+    "hyp_tags": [
+      "m3"
+    ],
     "slug": "namyang-dairy-gapjil-voice-file-exposure-2013"
   },
   {
@@ -657,6 +667,7 @@
     "name_ko": "카카오 SK C&C 판교 데이터센터 화재",
     "name_en": "Kakao Pangyo Data Center Fire (SK C&C)",
     "event_date": "2022-10-15",
+    "date_basis": "화재 발생일(2022-10-15 15:33경). 사건 발생 요일(토) — D0 = 다음 거래일 종가, 기준가 = 직전 금요일 종가. 출처: https://www.etoday.co.kr/news/view/2182060",
     "category": "product_safety",
     "sub_type": "infrastructure_failure",
     "description_ko": "SK C&C 판교 데이터센터 화재로 카카오톡·카카오뱅크·카카오페이 등 전체 서비스 장기 먹통. 국민 일상 마비, 인프라 단일 의존도 문제 부각, 정부·국회 청문회로 확대.",
@@ -690,6 +701,9 @@
       },
       "takeaway": "플랫폼 기업의 신뢰 자본은 인프라 사고 한 번에 영구 손상될 수 있다."
     },
+    "hyp_tags": [
+      "m3"
+    ],
     "slug": "kakao-pangyo-data-center-fire-2022"
   },
   {
@@ -697,6 +711,7 @@
     "name_ko": "화물연대 2차 총파업 (안전운임제)",
     "name_en": "Truckers' Second General Strike (Safe Trucking Rates)",
     "event_date": "2022-11-24",
+    "date_basis": "파업 돌입일(2022-11-24 0시). 출처: https://mobile.newsis.com/view/NISX20221124_0002099575",
     "category": "labor",
     "sub_type": "strike",
     "description_ko": "안전운임제 일몰을 둘러싸고 민주노총 화물연대가 2차 총파업 돌입. 시멘트·정유·철강 출하 전면 차질, 정부 업무개시명령 발동으로 정치 충돌 격화.",
@@ -711,7 +726,8 @@
     "attribution_rationale": "정부 업무개시명령·노정 충돌(정치 50%) + 시멘트·철강·정유 공급망 마비(거시 산업 45%). 개별 기업 책임은 미미.",
     "affected_entities": [
       "005490.KS",
-      "003410.KS"
+      "003410.KS",
+      "244620.KS"
     ],
     "comparable_universe": [
       "^KS11"
@@ -729,6 +745,7 @@
       },
       "takeaway": "노정 충돌은 정치 사건이지만 자본시장 영향은 업종별로 매크로 사건처럼 작동한다."
     },
+    "hyp_tags": [],
     "slug": "truckers-second-general-strike-2022"
   },
   {
@@ -736,6 +753,7 @@
     "name_ko": "이건희 회장 와병 (심근경색 입원)",
     "name_en": "Lee Kun-hee Heart Attack Hospitalization",
     "event_date": "2014-05-10",
+    "date_basis": "발병·입원일(2014-05-10 밤). 사건 발생 요일(토) — D0 = 다음 거래일 종가, 기준가 = 직전 금요일 종가. 출처: https://www.khan.co.kr/article/201405112157365",
     "category": "succession",
     "sub_type": "owner_health",
     "description_ko": "삼성그룹 이건희 회장이 심근경색으로 입원해 의식을 회복하지 못함. 사실상 그룹 승계 작업이 본격화되는 분기점.",
@@ -764,6 +782,7 @@
       },
       "takeaway": "오너 건강 이슈는 단기 충격보다 지배구조 재편 기대로 작동한다."
     },
+    "hyp_tags": [],
     "slug": "lee-kun-hee-heart-attack-hospitalization-2014"
   },
   {
@@ -771,6 +790,7 @@
     "name_ko": "이건희 회장 별세 (상속·배당 정책 전환)",
     "name_en": "Lee Kun-hee Death (Succession & Dividend Policy Shift)",
     "event_date": "2020-10-25",
+    "date_basis": "별세일(2020-10-25). 사건 발생 요일(일) — D0 = 다음 거래일 종가, 기준가 = 직전 금요일 종가. 출처: https://mobile.newsis.com/view/NISX20201025_0001209602",
     "category": "succession",
     "sub_type": "succession_death",
     "description_ko": "이건희 회장 별세, 상속세 12조 원 부담. 상속세 재원 마련을 위한 배당 확대 가능성이 시장에 선반영. 삼성가의 세계 최고 수준 상속세 사례.",
@@ -789,6 +809,7 @@
       "207940.KS"
     ],
     "comparable_universe": [
+      "034730.KS",
       "^KS11"
     ],
     "summary": {
@@ -804,6 +825,7 @@
       },
       "takeaway": "한국 한정 가설 — 상속세 재원이 배당 정책을 흔든다."
     },
+    "hyp_tags": [],
     "slug": "lee-kun-hee-death-2020"
   },
   {
@@ -812,9 +834,10 @@
     "name_en": "Cheil Industries - Samsung C&T Merger Approval",
     "event_date": "2015-07-17",
     "announce_date": "2015-05-26",
+    "date_basis": "임시주총 가결일. announce_date = 합병 결의 발표일(2015-05-26). 출처: https://www.dailian.co.kr/news/view/516218/ ; https://www.mt.co.kr/hotissue/3705",
     "category": "succession",
     "sub_type": "merger_succession",
-    "description_ko": "제일모직-삼성물산 합병 비율 1:0.35 논란 속 임시주총 가결. 엘리엇 매니지먼트 반대 진영. 사실상 이재용 부회장으로의 승계 작업.",
+    "description_ko": "제일모직-삼성물산 합병 비율 1:0.35 논란 속 임시주총 가결. 엘리엇 매니지먼트 반대 진영. 사실상 이재용 부회장으로의 승계 작업. ※ 구 삼성물산(000830) 데이터 미확보(상장폐지) — 여기서의 028260 수익률은 존속법인 구 제일모직 기준.",
     "description_en": "EGM approved the 1:0.35 merger ratio amid Elliott Management's opposition. Effectively a succession move toward Vice Chairman Lee Jae-yong.",
     "energy_impact": false,
     "scale": "micro",
@@ -828,6 +851,7 @@
       "028260.KS"
     ],
     "comparable_universe": [
+      "000150.KS",
       "^KS11"
     ],
     "summary": {
@@ -843,6 +867,7 @@
       },
       "takeaway": "합병비율은 승계의 기술이자 정치의 표적이다."
     },
+    "hyp_tags": [],
     "slug": "cheil-industries-samsung-ct-2015"
   },
   {
@@ -850,6 +875,7 @@
     "name_ko": "정기선 HD현대 부회장 승진 (3세 승계 가시화)",
     "name_en": "Chung Ki-sun Promoted to HD Hyundai Vice Chairman",
     "event_date": "2023-11-23",
+    "date_basis": "확인 필요 — 부회장 승진 인사 발표일은 2023-11-10로 보도됨. 현재 event_date(2023-11-23)의 근거는 미확보. 출처: https://economist.co.kr/article/view/ecn202311100017",
     "category": "succession",
     "sub_type": "succession_3rd_gen",
     "description_ko": "HD현대 정기선 사장이 부회장으로 승진하며 3세 승계가 가시화. 시장은 경영권 안정과 신사업 확장 기대로 반응.",
@@ -863,7 +889,8 @@
     },
     "attribution_rationale": "3세 승계 가시화(기업 80%) + 조선업 사이클 거시 일부(10%) + 정치 연결성 낮음.",
     "affected_entities": [
-      "267250.KS"
+      "267250.KS",
+      "009540.KS"
     ],
     "comparable_universe": [
       "010140.KS",
@@ -878,6 +905,7 @@
       },
       "takeaway": "한국 한정 — 승계 확정 시점이 그룹 지주사 리레이팅 트리거가 된다."
     },
+    "hyp_tags": [],
     "slug": "chung-ki-sun-promoted-to-hd-2023"
   },
   {
@@ -885,6 +913,8 @@
     "name_ko": "LG화학 LG에너지솔루션 물적분할 발표",
     "name_en": "LG Chem Announces Spin-off of LG Energy Solution",
     "event_date": "2020-09-17",
+    "announce_date": "2020-09-16",
+    "date_basis": "이사회 결의·발표일(2020-09-17). announce_date = 물적분할 소식이 먼저 알려진 날(2020-09-16). 출처: https://news.bizwatch.co.kr/article/industry/2020/09/17/0016",
     "category": "capital_event",
     "sub_type": "spin_off",
     "description_ko": "LG화학이 배터리 사업을 100% 자회사로 물적분할 발표. 모회사 주주 가치 희석 논란으로 발표 직후 LG화학 -6% 폭락. 한국 '쪼개기 상장' 디스카운트 논쟁의 도화선.",
@@ -901,6 +931,7 @@
       "051910.KS"
     ],
     "comparable_universe": [
+      "096770.KS",
       "^KS11"
     ],
     "summary": {
@@ -916,6 +947,9 @@
       },
       "takeaway": "물적분할 발표는 모회사 주가에 즉시 디스카운트로 반영된다."
     },
+    "hyp_tags": [
+      "m1"
+    ],
     "slug": "lg-chem-announces-spin-off-of-2020"
   },
   {
@@ -924,8 +958,16 @@
     "name_en": "LG Energy Solution IPO (Largest in Korean History)",
     "event_date": "2022-01-27",
     "announce_date": "2020-09-17",
+    "date_basis": "상장일(첫 거래일) — 상장 종목은 상장 전 가격이 없어 D-30/D-7/D-1 정의 불가. announce_date = 모회사 LG화학의 물적분할 발표일(2020-09-17). 출처: https://www.lg.co.kr/media/release/24401",
     "category": "listing_event",
     "sub_type": "ipo_mega",
+    "listing_date": "2022-01-27",
+    "ipo_price": 300000,
+    "open_d0": 597000,
+    "close_d0": 505000,
+    "limit_up_day1": false,
+    "ipo_regime": "pre_2023_06",
+    "ipo_price_source": "https://news.bizwatch.co.kr/article/market/2022/01/27/0022; https://fchart.stock.naver.com/sise.nhn?symbol=373220&timeframe=day&count=3000&requestType=0",
     "description_ko": "LG에너지솔루션 코스피 상장. 시가총액 100조 원 돌파, 한국 사상 최대 IPO. 모회사 LG화학의 디스카운트는 상장 전부터 누적.",
     "description_en": "LG Energy Solution listed on KOSPI at over ₩100T market cap — the largest IPO in Korean history. Parent LG Chem's discount had accumulated since the spin-off announcement.",
     "energy_impact": false,
@@ -941,6 +983,7 @@
       "051910.KS"
     ],
     "comparable_universe": [
+      "096770.KS",
       "^KS11"
     ],
     "summary": {
@@ -956,6 +999,9 @@
       },
       "takeaway": "사전 반응이 사후 충격보다 큰 사건이 한국에 빈번하다 — 발표일이 진짜 D=0."
     },
+    "hyp_tags": [
+      "m2_control"
+    ],
     "slug": "lg-energy-solution-ipo-2022"
   },
   {
@@ -964,10 +1010,18 @@
     "name_en": "KakaoBank IPO (First Internet-Only Bank Listing)",
     "event_date": "2021-08-06",
     "announce_date": "2021-07-26",
+    "date_basis": "상장일(첫 거래일) — 상장 종목은 상장 전 가격이 없어 D-30/D-7/D-1 정의 불가. 출처: https://news.bizwatch.co.kr/article/market/2021/08/06/0026",
     "category": "listing_event",
     "sub_type": "ipo_subsidiary",
-    "description_ko": "카카오뱅크 코스피 상장. 시초가 대비 +29.97% 따상 마감. 모회사 카카오의 자회사 분리 상장 패턴이 본격화된 사례.",
-    "description_en": "KakaoBank listed on KOSPI, hitting +29.97% from offering price on debut. A landmark case of Kakao's subsidiary-listing pattern.",
+    "listing_date": "2021-08-06",
+    "ipo_price": 39000,
+    "open_d0": 53700,
+    "close_d0": 69800,
+    "limit_up_day1": false,
+    "ipo_regime": "pre_2023_06",
+    "ipo_price_source": "https://news.bizwatch.co.kr/article/market/2021/08/06/0026; https://fchart.stock.naver.com/sise.nhn?symbol=323410&timeframe=day&count=3000&requestType=0",
+    "description_ko": "카카오뱅크 코스피 상장. 공모가 39,000원, 시초가 53,700원(공모가 대비 +37.7% — 2배 미달이라 '따상' 아님)에서 상한가 69,800원(시초가 대비 +29.98%, 공모가 대비 +79.0%)으로 마감. 모회사 카카오의 자회사 분리 상장 패턴이 본격화된 사례.",
+    "description_en": "KakaoBank listed on KOSPI. Priced at ₩39,000, it opened at ₩53,700 (+37.7%, short of the 2x open needed for a 'ttasang') and closed limit-up at ₩69,800 (+29.98% vs open, +79.0% vs offering price). A landmark case of Kakao's subsidiary-listing pattern.",
     "energy_impact": false,
     "scale": "micro",
     "attribution": {
@@ -985,16 +1039,19 @@
       "138930.KS"
     ],
     "summary": {
-      "what": "카카오뱅크 상장, 따상 마감. 모회사 카카오는 사전 반영.",
+      "what": "카카오뱅크 상장, 시초가 53,700원(공모가 +37.7%) → 상한가 69,800원 마감(따상은 아님). 모회사 카카오는 사전 반영.",
       "why": "자회사 상장 = 모회사 가치 분리 + 신주 상장 직후 락업 해제 우려가 동시 작용.",
       "duration": {
         "start": "2021-07-26",
         "bottom": "2022-10-28",
-        "bottom_label": "공모가 하회",
+        "bottom_label": "종가 15,850원 — 공모가 대비 -59.4%",
         "ongoing": false
       },
       "takeaway": "자회사 상장 초기 프리미엄은 락업 해제 일정과 함께 빠르게 소멸한다."
     },
+    "hyp_tags": [
+      "m2_control"
+    ],
     "slug": "kakaobank-ipo-2021"
   },
   {
@@ -1003,6 +1060,7 @@
     "name_en": "Samsung Electronics 50:1 Stock Split",
     "event_date": "2018-05-04",
     "announce_date": "2018-01-31",
+    "date_basis": "변경상장·거래재개일. announce_date = 이사회 결의일(2018-01-31). 출처: https://www.newsis.com/view/NISX20180504_0000300042 ; https://news.samsung.com/kr/%EC%82%BC%EC%84%B1%EC%A0%84%EC%9E%90-%EC%A3%BC%EC%8B%9D-501-%EC%95%A1%EB%A9%B4%EB%B6%84%ED%95%A0-%EA%B2%B0%EC%9D%98",
     "category": "capital_event",
     "sub_type": "stock_split",
     "description_ko": "삼성전자가 50:1 액면분할 후 거래 재개. '국민주' 접근성 확대 명분이었으나 이후 반도체 다운사이클과 겹치며 1년간 부진. 액면분할 효과 검증의 대표 사례.",
@@ -1034,6 +1092,7 @@
       },
       "takeaway": "액면분할은 이벤트일 뿐 펀더멘털을 바꾸지 않는다."
     },
+    "hyp_tags": [],
     "slug": "samsung-electronics-501-stock-split-2018"
   },
   {
@@ -1042,6 +1101,7 @@
     "name_en": "Kakao 5:1 Stock Split",
     "event_date": "2021-04-15",
     "announce_date": "2021-02-25",
+    "date_basis": "변경상장·거래재개일. announce_date = 이사회 결의 발표일(2021-02-25). 출처: https://www.newsis.com/view/NISX20210415_0001407472 ; https://www.asiae.co.kr/en/article/2021022517425233009",
     "category": "capital_event",
     "sub_type": "stock_split",
     "description_ko": "카카오 5:1 액면분할 후 거래 재개. 개인 매수세 유입으로 단기 상승했으나 이후 자회사 쪼개기 상장·금리 인상과 겹치며 장기 하락 시작점이 됨.",
@@ -1072,6 +1132,7 @@
       },
       "takeaway": "액면분할 랠리는 수급 이벤트 — 고점 신호일 수 있다."
     },
+    "hyp_tags": [],
     "slug": "kakao-51-stock-split-2021"
   },
   {
@@ -1079,6 +1140,7 @@
     "name_ko": "대한항공 아시아나 인수 + 2.5조 유상증자 발표",
     "name_en": "Korean Air Announces Asiana Acquisition + ₩2.5T Rights Offering",
     "event_date": "2020-11-16",
+    "date_basis": "인수·유상증자 공시일(2020-11-16). 출처: https://news.bizwatch.co.kr/article/industry/2020/11/16/0025",
     "category": "capital_event",
     "sub_type": "rights_offering",
     "description_ko": "대한항공이 아시아나항공 인수와 2.5조 원 유상증자를 동시 발표. 주주가치 희석 우려와 항공 통합 기대가 충돌. 산업은행 주도 빅딜의 대표 사례.",
@@ -1093,7 +1155,8 @@
     "attribution_rationale": "산업은행 주도·정책 딜(정치 35%) + 유증 희석·인수 리스크(기업 45%) + 코로나 항공업 거시(20%).",
     "affected_entities": [
       "003490.KS",
-      "180640.KS"
+      "180640.KS",
+      "020560.KS"
     ],
     "comparable_universe": [
       "089590.KS",
@@ -1110,6 +1173,7 @@
       },
       "takeaway": "유증 발표일이 단기 저점인 경우가 많다 — 희석 공포의 과잉반응 검증 사례."
     },
+    "hyp_tags": [],
     "slug": "korean-air-announces-asiana-acquisition-25t-2020"
   },
   {
@@ -1117,6 +1181,7 @@
     "name_ko": "SK이노베이션 배터리 분할 발표 (SK온)",
     "name_en": "SK Innovation Announces Battery Spin-off (SK On)",
     "event_date": "2021-07-01",
+    "date_basis": "스토리데이에서 배터리 사업 분할 검토를 공식 발표한 날(이사회 분할 의결은 2021-08-03). 출처: https://zdnet.co.kr/view/?no=20210701095442 ; https://v.daum.net/v/20210804094510410",
     "category": "capital_event",
     "sub_type": "spin_off",
     "description_ko": "SK이노베이션이 '스토리데이'에서 배터리 사업 분할 계획 공식화. LG화학 사례 학습으로 시장이 즉각 디스카운트 반응. 물적분할 디스카운트의 재현 사례.",
@@ -1145,6 +1210,9 @@
       },
       "takeaway": "같은 유형 이벤트의 2번째는 시장 반응 속도가 다르다 — M010 vs M016 비교."
     },
+    "hyp_tags": [
+      "m1"
+    ],
     "slug": "sk-innovation-announces-battery-spin-off-2021"
   },
   {
@@ -1152,6 +1220,7 @@
     "name_ko": "메리츠금융 완전자회사 편입 (주주환원 선언)",
     "name_en": "Meritz Financial Consolidation (Shareholder Return Pledge)",
     "event_date": "2022-11-21",
+    "date_basis": "포괄적 주식교환·주주환원 발표일(가격 반응은 다음 거래일 11/22부터). 출처: https://news.bizwatch.co.kr/article/finance/2022/11/21/0026",
     "category": "capital_event",
     "sub_type": "buyback_consolidation",
     "description_ko": "메리츠금융지주가 화재·증권을 포괄적 주식교환으로 완전자회사 편입 + 배당·자사주 소각 중심 주주환원 선언. 발표 다음날 3사 동반 상한가. 한국 주주환원 정책의 모범 사례로 회자.",
@@ -1165,7 +1234,8 @@
     },
     "attribution_rationale": "자발적 주주환원·지배구조 단순화(기업 90%) + 금리 환경(거시 10%). 정치 무관.",
     "affected_entities": [
-      "138040.KS"
+      "138040.KS",
+      "000060.KS"
     ],
     "comparable_universe": [
       "086790.KS",
@@ -1180,6 +1250,7 @@
       },
       "takeaway": "자본 이벤트의 방향(쪼개기 vs 합치기)이 밸류에이션 재평가를 가른다."
     },
+    "hyp_tags": [],
     "slug": "meritz-financial-consolidation-2022"
   },
   {
@@ -1188,8 +1259,16 @@
     "name_en": "SK Biopharm IPO Triple Limit-Up",
     "event_date": "2020-07-02",
     "announce_date": "2020-06-19",
+    "date_basis": "상장일(첫 거래일) — 상장 종목은 상장 전 가격이 없어 D-30/D-7/D-1 정의 불가. 출처: https://newstomato.com/ReadNews.aspx?no=981690",
     "category": "listing_event",
     "sub_type": "ipo_subsidiary",
+    "listing_date": "2020-07-02",
+    "ipo_price": 49000,
+    "open_d0": 98000,
+    "close_d0": 127000,
+    "limit_up_day1": true,
+    "ipo_regime": "pre_2023_06",
+    "ipo_price_source": "https://newstomato.com/ReadNews.aspx?no=981690; https://fchart.stock.naver.com/sise.nhn?symbol=326030&timeframe=day&count=3000&requestType=0",
     "description_ko": "SK바이오팜 코스피 상장. 시초가 +100% 후 상한가 마감(따상), 7월 3·6일 연속 상한가까지 추가(따상상상). 모회사 SK홀딩스 구주매출. 2020년 코로나 IPO 광풍의 신호탄.",
     "description_en": "SK Biopharm listed on KOSPI with three consecutive daily limit-ups. Marked the start of the 2020 COVID IPO frenzy.",
     "energy_impact": false,
@@ -1205,6 +1284,7 @@
       "034730.KS"
     ],
     "comparable_universe": [
+      "207940.KS",
       "^KS11",
       "069500.KS"
     ],
@@ -1214,13 +1294,16 @@
       "duration": {
         "start": "2020-06-19",
         "bottom": "2020-07-08",
-        "bottom_label": "고점",
+        "bottom_label": "고점 (종가 217,000원)",
         "end": "2021-12-31",
-        "end_label": "고점 대비 -65% 조정",
+        "end_label": "종가 고점(217,000원) 대비 -55% 조정",
         "ongoing": false
       },
       "takeaway": "따상상상의 끝은 평균 회귀 — IPO 광풍은 짧다."
     },
+    "hyp_tags": [
+      "m2"
+    ],
     "slug": "sk-biopharm-ipo-triple-limit-up-2020"
   },
   {
@@ -1229,8 +1312,16 @@
     "name_en": "Kakao Games IPO Limit-Up",
     "event_date": "2020-09-10",
     "announce_date": "2020-08-26",
+    "date_basis": "상장일(첫 거래일) — 상장 종목은 상장 전 가격이 없어 D-30/D-7/D-1 정의 불가. 출처: https://www.newsis.com/view/NISX20200910_0001161916",
     "category": "listing_event",
     "sub_type": "ipo_subsidiary",
+    "listing_date": "2020-09-10",
+    "ipo_price": 24000,
+    "open_d0": 48000,
+    "close_d0": 62400,
+    "limit_up_day1": true,
+    "ipo_regime": "pre_2023_06",
+    "ipo_price_source": "https://www.newsis.com/view/NISX20200910_0001161916; https://fchart.stock.naver.com/sise.nhn?symbol=293490&timeframe=day&count=3000&requestType=0",
     "description_ko": "카카오게임즈 코스닥 상장. 첫날 따상, 다음날도 상한가(따상상). 모회사 카카오와 카카오뱅크·페이 분리 상장 시리즈의 시작.",
     "description_en": "Kakao Games listed on KOSDAQ with consecutive limit-ups. Beginning of Kakao Group's subsidiary listing cascade.",
     "energy_impact": false,
@@ -1246,11 +1337,12 @@
       "035720.KS"
     ],
     "comparable_universe": [
+      "035420.KS",
       "^KQ11",
       "232080.KS"
     ],
     "summary": {
-      "what": "카카오게임즈 따상 — 공모가 24,000원 → 81,100원.",
+      "what": "카카오게임즈 따상 — 공모가 24,000원 → 첫날 62,400원 → 이틀째 81,100원.",
       "why": "카카오 그룹 자회사 분리 상장 시리즈의 본격 시작.",
       "duration": {
         "start": "2020-08-26",
@@ -1258,18 +1350,29 @@
       },
       "takeaway": "그룹 자회사 IPO는 모회사 가치 분리의 시작점이다."
     },
+    "hyp_tags": [
+      "m2"
+    ],
     "slug": "kakao-games-ipo-limit-up-2020"
   },
   {
     "id": "M020",
-    "name_ko": "하이브(빅히트) 상장 — 따상 후 급락",
-    "name_en": "HYBE (Big Hit) IPO — Limit-Up then Crash",
+    "name_ko": "하이브(빅히트) 상장 — 장중 따상 터치 후 급락",
+    "name_en": "HYBE (Big Hit) IPO — Intraday Limit-Up Touch then Crash",
     "event_date": "2020-10-15",
     "announce_date": "2020-09-25",
+    "date_basis": "상장일(첫 거래일) — 상장 종목은 상장 전 가격이 없어 D-30/D-7/D-1 정의 불가. 출처: https://newstomato.com/ReadNews.aspx?no=1001021",
     "category": "listing_event",
     "sub_type": "ipo_celebrity",
-    "description_ko": "BTS 모회사 빅히트 상장. 첫날 따상 351,000원 마감, 그러나 둘째 날부터 하락. 한국 IPO 시장에 '따상 트라우마'를 각인. BTS 의존도 리스크가 부각되는 계기.",
-    "description_en": "BTS's agency Big Hit listed with a limit-up, but plunged from day 2 — etching the 'limit-up trauma' into Korean IPO market lore.",
+    "listing_date": "2020-10-15",
+    "ipo_price": 135000,
+    "open_d0": 270000,
+    "close_d0": 258000,
+    "limit_up_day1": false,
+    "ipo_regime": "pre_2023_06",
+    "ipo_price_source": "https://newstomato.com/ReadNews.aspx?no=1001021; https://fchart.stock.naver.com/sise.nhn?symbol=352820&timeframe=day&count=3000&requestType=0",
+    "description_ko": "BTS 모회사 빅히트 상장. 시초가 270,000원(공모가 135,000원의 2배)에서 장중 따상 가격 351,000원을 터치했으나 시초가 대비 -4.4%인 258,000원에 마감(따상 마감 아님), 둘째 날 -22.3% 급락. 한국 IPO 시장에 '따상 트라우마'를 각인. BTS 의존도 리스크가 부각되는 계기.",
+    "description_en": "BTS's agency Big Hit opened at ₩270,000 (2x the ₩135,000 offering price) and touched the ₩351,000 daily limit intraday, but closed at ₩258,000 (-4.4% vs open) and fell 22.3% on day 2 — etching the 'limit-up trauma' into Korean IPO market lore.",
     "energy_impact": false,
     "scale": "micro",
     "attribution": {
@@ -1286,18 +1389,21 @@
       "069500.KS"
     ],
     "summary": {
-      "what": "빅히트(하이브) 따상 후 6일 연속 하락 → 공모가 부근까지.",
+      "what": "빅히트(하이브) 장중 따상(351,000원) 터치 후 258,000원 마감 → 이튿날부터 4거래일 연속 하락, 10/30 종가 142,000원(공모가 +5.2%)까지.",
       "why": "기관 차익실현·BTS 단일 IP 의존 리스크가 한꺼번에 표출.",
       "duration": {
         "start": "2020-10-15",
-        "bottom": "2020-12-18",
-        "bottom_label": "공모가 부근 저점",
+        "bottom": "2020-10-30",
+        "bottom_label": "종가 142,000원 — 공모가 부근(+5.2%) 저점",
         "end": "2021-11-17",
         "end_label": "메타버스 테마로 재상승",
         "ongoing": false
       },
-      "takeaway": "따상 마감 = 단기 고점 신호일 수 있다 — '따상 트라우마'의 원조."
+      "takeaway": "장중 따상 터치는 따상 마감이 아니다 — 첫날 상한가를 지키지 못한 IPO가 '따상 트라우마'의 원조가 됐다."
     },
+    "hyp_tags": [
+      "m2_control"
+    ],
     "slug": "hybe-2020"
   },
   {
@@ -1306,8 +1412,16 @@
     "name_en": "SK Bioscience IPO Limit-Up",
     "event_date": "2021-03-18",
     "announce_date": "2021-03-03",
+    "date_basis": "상장일(첫 거래일) — 상장 종목은 상장 전 가격이 없어 D-30/D-7/D-1 정의 불가. 출처: https://www.newsis.com/view/NISX20210318_0001375013",
     "category": "listing_event",
     "sub_type": "ipo_subsidiary",
+    "listing_date": "2021-03-18",
+    "ipo_price": 65000,
+    "open_d0": 130000,
+    "close_d0": 169000,
+    "limit_up_day1": true,
+    "ipo_regime": "pre_2023_06",
+    "ipo_price_source": "https://www.newsis.com/view/NISX20210318_0001375013; https://fchart.stock.naver.com/sise.nhn?symbol=302440&timeframe=day&count=3000&requestType=0",
     "description_ko": "SK바이오사이언스 코스피 상장. 첫날 따상 169,000원. 코로나 백신 CMO(위탁생산) 모멘텀. 모회사 SK케미칼 구주매출.",
     "description_en": "SK Bioscience listed on KOSPI with a limit-up, riding COVID vaccine CMO momentum.",
     "energy_impact": false,
@@ -1323,6 +1437,7 @@
       "285130.KS"
     ],
     "comparable_universe": [
+      "207940.KS",
       "^KS11",
       "069500.KS"
     ],
@@ -1335,6 +1450,9 @@
       },
       "takeaway": "정책 모멘텀+분할 상장은 따상의 공식이지만 1년 후 평균 회귀."
     },
+    "hyp_tags": [
+      "m2"
+    ],
     "slug": "sk-bioscience-ipo-limit-up-2021"
   },
   {
@@ -1343,8 +1461,16 @@
     "name_en": "Krafton IPO Debut Disappointment (₩4.3T)",
     "event_date": "2021-08-10",
     "announce_date": "2021-07-27",
+    "date_basis": "상장일(첫 거래일) — 상장 종목은 상장 전 가격이 없어 D-30/D-7/D-1 정의 불가. 출처: https://www.newsis.com/view/NISX20210810_0001543977",
     "category": "listing_event",
     "sub_type": "ipo_mega",
+    "listing_date": "2021-08-10",
+    "ipo_price": 498000,
+    "open_d0": 448500,
+    "close_d0": 454000,
+    "limit_up_day1": false,
+    "ipo_regime": "pre_2023_06",
+    "ipo_price_source": "https://www.newsis.com/view/NISX20210810_0001543977; https://fchart.stock.naver.com/sise.nhn?symbol=259960&timeframe=day&count=3000&requestType=0",
     "description_ko": "배틀그라운드 개발사 크래프톤 상장. 공모가 498,000원으로 역대 최고가, 시초가 448,500원으로 공모가 하회. **따상 시대의 종언을 알린 IPO** — 시장 침체 신호로 해석.",
     "description_en": "Krafton (PUBG developer) listed at then-record offering price ₩498,000 but opened below it — marking the end of Korea's IPO mania.",
     "energy_impact": false,
@@ -1359,22 +1485,24 @@
       "259960.KS"
     ],
     "comparable_universe": [
+      "293490.KS",
       "^KS11",
       "069500.KS"
     ],
     "summary": {
-      "what": "크래프톤 IPO — 첫날 공모가 -8.8% 하락 마감.",
+      "what": "크래프톤 IPO — 공모가 498,000원, 첫날 454,000원(공모가 대비 -8.8%) 마감.",
       "why": "고평가 + 게임주 피로감 + 2021 후반 시장 둔화의 결합.",
       "duration": {
         "start": "2021-07-27",
-        "bottom": "2022-10-13",
-        "bottom_label": "공모가 -64% 저점",
-        "end": "2024-03-31",
-        "end_label": "공모가 회복",
-        "ongoing": false
+        "bottom": "2023-10-04",
+        "bottom_label": "종가 146,500원 — 공모가 대비 -70.6% 저점",
+        "ongoing": true
       },
       "takeaway": "역대 최고 공모가는 종종 시장 고점의 후행 신호이다."
     },
+    "hyp_tags": [
+      "m2_control"
+    ],
     "slug": "krafton-ipo-debut-disappointment-2021"
   },
   {
@@ -1383,10 +1511,18 @@
     "name_en": "KakaoPay IPO + Executive Stock-Option Sale Scandal",
     "event_date": "2021-11-03",
     "announce_date": "2021-10-25",
+    "date_basis": "상장일(첫 거래일) — 상장 종목은 상장 전 가격이 없어 D-30/D-7/D-1 정의 불가. 출처: https://www.etnews.com/20211103000161",
     "category": "listing_event",
     "sub_type": "ipo_subsidiary",
-    "description_ko": "카카오페이 코스피 상장. 12/10 류영준 대표 등 경영진 8명이 스톡옵션 행사 후 약 900억 매도 → 도덕적 해이·먹튀 논란. 카카오 그룹 신뢰 위기의 시작.",
-    "description_en": "KakaoPay listed on KOSPI. On Dec 10, eight executives sold ~₩90B in stock options shortly after listing — sparking outrage and damaging Kakao Group's trust.",
+    "listing_date": "2021-11-03",
+    "ipo_price": 90000,
+    "open_d0": 180000,
+    "close_d0": 193000,
+    "limit_up_day1": false,
+    "ipo_regime": "pre_2023_06",
+    "ipo_price_source": "https://www.etnews.com/20211103000161; https://fchart.stock.naver.com/sise.nhn?symbol=377300&timeframe=day&count=3000&requestType=0",
+    "description_ko": "카카오페이 코스피 상장(공모가 90,000원, 시초가 180,000원, 종가 193,000원 — 시초가 2배 출발했으나 상한가 마감은 아님). 12/10 류영준 대표 등 경영진 8명이 스톡옵션 행사 후 약 900억 매도 → 도덕적 해이·먹튀 논란. 카카오 그룹 신뢰 위기의 시작. ※ IPO(11/3)와 경영진 스톡옵션 매도(12/10, D+37)가 겹침 — 분리 검토 대상.",
+    "description_en": "KakaoPay listed on KOSPI. On Dec 10, eight executives sold ~₩90B in stock options shortly after listing — sparking outrage and damaging Kakao Group's trust. Note: this entry overlaps two events — the IPO (Nov 3) and the executive stock-option sale (Dec 10, D+37); it is a candidate for splitting.",
     "energy_impact": false,
     "scale": "micro",
     "attribution": {
@@ -1408,24 +1544,35 @@
       "why": "자회사 분리 상장의 정점에서 도덕적 해이가 그룹 전체 디스카운트로 전이.",
       "duration": {
         "start": "2021-11-03",
-        "bottom": "2022-10-28",
-        "bottom_label": "데이터센터 화재+금리+신뢰 위기 삼중타",
+        "bottom": "2022-10-26",
+        "bottom_label": "종가 33,850원 — 데이터센터 화재+금리+신뢰 위기 삼중타",
         "ongoing": false
       },
       "takeaway": "IPO 직후 내부자 매도는 신뢰 자본을 영구 훼손한다."
     },
+    "hyp_tags": [
+      "m2_control"
+    ],
     "slug": "kakaopay-ipo-executive-stock-option-sale-2021"
   },
   {
     "id": "M024",
-    "name_ko": "두산밥캣 IPO (사모펀드 회수)",
-    "name_en": "Doosan Bobcat IPO (PE Exit)",
+    "name_ko": "두산밥캣 IPO (재무적투자자 회수)",
+    "name_en": "Doosan Bobcat IPO (Financial-Investor Exit)",
     "event_date": "2016-11-18",
     "announce_date": "2016-10-31",
+    "date_basis": "상장일(첫 거래일) — 상장 종목은 상장 전 가격이 없어 D-30/D-7/D-1 정의 불가. 출처: https://www.etoday.co.kr/news/view/1415573",
     "category": "listing_event",
     "sub_type": "ipo_pe_exit",
-    "description_ko": "두산인프라코어 미국 자회사 두산밥캣 코스피 상장. MBK파트너스 등 사모펀드 구주매출 통한 회수. 한국 사모펀드 IPO 회수의 대표 사례.",
-    "description_en": "Doosan Bobcat (US subsidiary of Doosan Infracore) listed on KOSPI. A landmark PE-led IPO exit.",
+    "listing_date": "2016-11-18",
+    "ipo_price": 30000,
+    "open_d0": 36000,
+    "close_d0": 35900,
+    "limit_up_day1": false,
+    "ipo_regime": "pre_2023_06",
+    "ipo_price_source": "https://www.etoday.co.kr/news/view/1415573; https://fchart.stock.naver.com/sise.nhn?symbol=241560&timeframe=day&count=3000&requestType=0",
+    "description_ko": "두산인프라코어 미국 자회사 두산밥캣 코스피 상장. 공모가 30,000원, 시초가 36,000원, 종가 35,900원(시초가 대비 -0.3%, 공모가 대비 +19.7%). 한화자산운용 등 프리IPO 재무적투자자(FI)가 보유 지분 전량을 구주매출로 회수한 사례.",
+    "description_en": "Doosan Bobcat (US subsidiary of Doosan Infracore) listed on KOSPI: priced at ₩30,000, opened at ₩36,000, closed at ₩35,900 (-0.3% vs open, +19.7% vs offering price). Pre-IPO financial investors sold their entire stakes in the offering.",
     "energy_impact": false,
     "scale": "micro",
     "attribution": {
@@ -1433,7 +1580,7 @@
       "corporate": 75,
       "macro": 20
     },
-    "attribution_rationale": "사모펀드 회수 구조(기업 75%) + 글로벌 인프라 사이클(거시 20%) + 중국 의존도 정치 리스크(5%).",
+    "attribution_rationale": "재무적투자자 회수 구조(기업 75%) + 글로벌 인프라 사이클(거시 20%) + 중국 의존도 정치 리스크(5%).",
     "affected_entities": [
       "241560.KS",
       "000150.KS"
@@ -1443,26 +1590,37 @@
       "069500.KS"
     ],
     "summary": {
-      "what": "두산밥캣 IPO — 공모가 30,000원, 첫날 -7% 약세.",
-      "why": "사모펀드 차익실현이 신주 발행보다 컸음 — 신규 투자자 차익 제한.",
+      "what": "두산밥캣 IPO — 공모가 30,000원, 시초가 36,000원, 첫날 종가 35,900원(공모가 대비 +19.7%, 시초가 대비 -0.3%).",
+      "why": "공모 물량 전체가 구주매출(FI 지분 전량 16.5% + 두산 계열 지분 13.5%) — 공모자금이 회사가 아닌 기존 주주에게 돌아가는 구조.",
       "duration": {
         "start": "2016-11-18",
         "ongoing": false
       },
-      "takeaway": "사모펀드 회수형 IPO는 구주매출 비중을 확인하라."
+      "takeaway": "투자자 회수형 IPO는 구주매출 비중을 확인하라."
     },
+    "hyp_tags": [
+      "m2_control"
+    ],
     "slug": "doosan-bobcat-ipo-2016"
   },
   {
     "id": "M025",
-    "name_ko": "두산로보틱스 IPO 따상 후 급락",
-    "name_en": "Doosan Robotics IPO Limit-Up then Crash",
+    "name_ko": "두산로보틱스 IPO 첫날 급등 후 급락",
+    "name_en": "Doosan Robotics IPO First-Day Surge then Crash",
     "event_date": "2023-10-05",
     "announce_date": "2023-09-21",
+    "date_basis": "상장일(첫 거래일) — 상장 종목은 상장 전 가격이 없어 D-30/D-7/D-1 정의 불가. 출처: https://www.koreajoongangdaily.com/business/doosan-robotics-shares-double-in-trading-debut/12134222",
     "category": "listing_event",
     "sub_type": "ipo_theme",
-    "description_ko": "두산로보틱스 코스피 상장. 첫날 시초가 +126% 후 상한가 마감, 둘째 날부터 급락 시작. 협동로봇 테마 거품 정점의 신호.",
-    "description_en": "Doosan Robotics listed with a +126% open and limit-up close, then plunged from day 2 — signaling peak hype in cobot theme.",
+    "listing_date": "2023-10-05",
+    "ipo_price": 26000,
+    "open_d0": 59100,
+    "close_d0": 51400,
+    "limit_up_day1": false,
+    "ipo_regime": "post_2023_06",
+    "ipo_price_source": "https://www.koreajoongangdaily.com/business/doosan-robotics-shares-double-in-trading-debut/12134222; https://fchart.stock.naver.com/sise.nhn?symbol=454910&timeframe=day&count=3000&requestType=0",
+    "description_ko": "두산로보틱스 코스피 상장. 공모가 26,000원, 시초가 59,100원(공모가 +127%)에서 51,400원(공모가 +97.7%, 시초가 대비 -13.0%)으로 마감 — 상한가 마감 아님. 3거래일째(10/10) -9.9%를 시작으로 급락, 10/27 종가 32,300원까지 하락. 협동로봇 테마 쏠림을 보여준 사례.",
+    "description_en": "Doosan Robotics listed on KOSPI: priced at ₩26,000, opened at ₩59,100 (+127%) and closed at ₩51,400 (+97.7% vs offering price, -13.0% vs open) — not a limit-up close. It slid from the third session (-9.9% on Oct 10) to ₩32,300 on Oct 27, showing how crowded the cobot theme was.",
     "energy_impact": false,
     "scale": "micro",
     "attribution": {
@@ -1480,28 +1638,37 @@
       "069500.KS"
     ],
     "summary": {
-      "what": "두산로보틱스 따상 후 6주 만에 공모가 부근까지 -55%.",
-      "why": "고평가 + 테마주 단기 쏠림의 결합 — M020 하이브 패턴 반복.",
+      "what": "두산로보틱스 첫날 51,400원 마감 후 약 3주 만에 32,300원(10/27)까지 -37%.",
+      "why": "고평가 + 테마주 단기 쏠림의 결합 — M020 하이브처럼 장중 고점을 지키지 못하고 시초가 아래로 마감.",
       "duration": {
         "start": "2023-10-05",
-        "bottom": "2023-11-15",
-        "bottom_label": "-55% 저점",
+        "bottom": "2023-10-27",
+        "bottom_label": "종가 32,300원 — 첫날 종가 대비 -37.2% 저점",
         "ongoing": false
       },
-      "takeaway": "테마형 IPO 따상 후 6주는 위험 — 두산로보틱스가 패턴을 재증명."
+      "takeaway": "테마형 IPO는 급등 출발 직후 몇 주가 위험하다 — 다만 12/20에는 종가 121,800원으로 재급등해 변동성은 양방향이었다."
     },
+    "hyp_tags": [],
     "slug": "doosan-robotics-ipo-limit-up-then-2023"
   },
   {
     "id": "M026",
-    "name_ko": "에코프로머티리얼즈 IPO (2차전지 분할)",
-    "name_en": "Ecopro Materials IPO (Battery Spin-off Listing)",
+    "name_ko": "에코프로머티리얼즈 IPO (2차전지 소재 자회사)",
+    "name_en": "Ecopro Materials IPO (Battery-Materials Subsidiary)",
     "event_date": "2023-11-17",
     "announce_date": "2023-11-08",
+    "date_basis": "상장일(첫 거래일) — 상장 종목은 상장 전 가격이 없어 D-30/D-7/D-1 정의 불가. 출처: https://biz.newdaily.co.kr/site/data/html/2023/11/17/2023111700216.amp.html",
     "category": "listing_event",
-    "sub_type": "ipo_subsidiary",
-    "description_ko": "에코프로 양극재 전구체 자회사 에코프로머티리얼즈 코스피 상장. 2차전지 사이클 정점 직후 등장 — 모회사 에코프로의 분할 상장 시리즈.",
-    "description_en": "Ecopro's cathode precursor subsidiary listed at the peak of the battery cycle.",
+    "sub_type": "subsidiary_ipo",
+    "listing_date": "2023-11-17",
+    "ipo_price": 36200,
+    "open_d0": 43000,
+    "close_d0": 57200,
+    "limit_up_day1": false,
+    "ipo_regime": "post_2023_06",
+    "ipo_price_source": "https://biz.newdaily.co.kr/site/data/html/2023/11/17/2023111700216.amp.html; https://fchart.stock.naver.com/sise.nhn?symbol=450080&timeframe=day&count=3000&requestType=0",
+    "description_ko": "에코프로의 양극재 전구체 자회사 에코프로머티리얼즈 코스피 상장 — 자회사 IPO(2차전지 소재)이며 모회사 사업부를 떼어낸 분할이 아님(2017년 GEM과의 합작법인으로 설립). 공모가 36,200원, 시초가 43,000원, 종가 57,200원(공모가 대비 +58.0%). 2차전지 사이클 정점 직후 등장한 에코프로그룹의 자회사 상장.",
+    "description_en": "Ecopro's cathode-precursor subsidiary listed just after the peak of the battery cycle: priced at ₩36,200, opened at ₩43,000, closed at ₩57,200 (+58.0% vs offering price). This was a subsidiary IPO (founded in 2017 as a joint venture with GEM), not a spin-off of a parent division.",
     "energy_impact": false,
     "scale": "micro",
     "attribution": {
@@ -1509,7 +1676,7 @@
       "corporate": 65,
       "macro": 30
     },
-    "attribution_rationale": "물적분할 상장(기업 65%) + 2차전지 사이클 후반(거시 30%) + 물적분할 규제 논의(정치 5%).",
+    "attribution_rationale": "자회사 IPO(기업 65%) + 2차전지 사이클 후반(거시 30%) + 자회사 상장 규제 논의(정치 5%).",
     "affected_entities": [
       "450080.KS",
       "086520.KS"
@@ -1520,13 +1687,14 @@
     ],
     "summary": {
       "what": "에코프로머티리얼즈 IPO — 2차전지 사이클 정점 직후.",
-      "why": "분할 상장 + 테마 사이클 후반 = 모회사 디스카운트와 신주 변동성 동반.",
+      "why": "자회사 상장 + 테마 사이클 후반 = 모회사 디스카운트와 신주 변동성 동반.",
       "duration": {
         "start": "2023-11-17",
         "ongoing": false
       },
-      "takeaway": "M010(LG화학)·M016(SK이노) 물적분할 패턴의 2차전지판 반복."
+      "takeaway": "물적분할 발표(M010 LG화학·M016 SK이노)와 구분할 것 — 이 사건은 자회사 IPO다."
     },
+    "hyp_tags": [],
     "slug": "ecopro-materials-ipo-2023"
   },
   {
@@ -1535,10 +1703,18 @@
     "name_en": "HD Hyundai Marine Solution IPO",
     "event_date": "2024-05-08",
     "announce_date": "2024-04-22",
+    "date_basis": "상장일(첫 거래일) — 상장 종목은 상장 전 가격이 없어 D-30/D-7/D-1 정의 불가. 출처: https://www.sidae.com/article/2024050816090430649",
     "category": "listing_event",
     "sub_type": "ipo_subsidiary",
-    "description_ko": "HD현대그룹 선박 AS 자회사 HD현대마린솔루션 코스피 상장. 첫날 +97.97% 마감. M009(정기선 부회장 승진) 직후 그룹 가치 재평가 흐름과 연계.",
-    "description_en": "HD Hyundai Marine Solution (after-sales subsidiary) listed with +97.97% on debut, riding HD Hyundai's value re-rating after M009 succession news.",
+    "listing_date": "2024-05-08",
+    "ipo_price": 83400,
+    "open_d0": 119900,
+    "close_d0": 163900,
+    "limit_up_day1": false,
+    "ipo_regime": "post_2023_06",
+    "ipo_price_source": "https://www.sidae.com/article/2024050816090430649; https://fchart.stock.naver.com/sise.nhn?symbol=443060&timeframe=day&count=3000&requestType=0",
+    "description_ko": "HD현대그룹 선박 AS 자회사 HD현대마린솔루션 코스피 상장. 공모가 83,400원, 시초가 119,900원, 종가 163,900원(공모가 대비 +96.5%). M009(정기선 부회장 승진) 이후 그룹 가치 재평가 흐름과 연계.",
+    "description_en": "HD Hyundai Marine Solution (after-sales subsidiary) listed on KOSPI: priced at ₩83,400, opened at ₩119,900, closed at ₩163,900 (+96.5% vs offering price), riding HD Hyundai's value re-rating after M009 succession news.",
     "energy_impact": false,
     "scale": "micro",
     "attribution": {
@@ -1556,7 +1732,7 @@
       "^KS11"
     ],
     "summary": {
-      "what": "HD현대마린솔루션 상장 — 시초가 100,000원, 첫날 +97.97%.",
+      "what": "HD현대마린솔루션 상장 — 공모가 83,400원, 시초가 119,900원, 첫날 163,900원(공모가 대비 +96.5%) 마감.",
       "why": "M009 승계와 슈퍼사이클이 동시 진행 — 그룹 가치 재평가의 일환.",
       "duration": {
         "start": "2024-04-22",
@@ -1564,6 +1740,7 @@
       },
       "takeaway": "승계 + 분할 상장 결합은 한국형 가치 재평가의 공식."
     },
+    "hyp_tags": [],
     "slug": "hd-hyundai-marine-solution-ipo-2024"
   }
 ]
