@@ -47,7 +47,7 @@ LEDGERS = {
 MIN_N = 10          # 셀 최소 관측 수
 SIG_T = 2.0         # 유의 임계
 M_CELLS = 108       # Bonferroni 가족 크기(사전 고정: n>=10 셀 수)
-BONF_T = 3.61       # 양측 0.05 / 108 에 해당하는 |t| (정규 근사)
+BONF_T = 3.61  # 양측 0.05/108 Bonferroni 임계 — t분포(df≈110) 분위수. 정규 근사는 3.50이나 보수적으로 t분포 값 사용 (셀별 df 적용해도 강건 집합 동일)
 DATE = "2026-12-24"
 
 OUT_CELLS = BT_DIR / "rebench_cells.csv"
