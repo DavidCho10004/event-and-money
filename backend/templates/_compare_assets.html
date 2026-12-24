@@ -1,0 +1,122 @@
+{# 비교 화면의 스타일과 겹쳐 그리기 차트 스크립트 #}
+<style>
+    .muted { color: #888; font-weight: normal; font-size: 12px; }
+    .fine { font-size: 11px; color: #888; line-height: 1.6; margin: 8px 0; }
+    .h2-note { font-weight: normal; font-size: 12px; color: #999; }
+    .neutral { color: #777; }
+    .cell-missing { color: #aaa; font-size: 12px; }
+    .lag-mark { color: #999; font-weight: normal; }
+
+    .compare-form { background: #fff; padding: 14px; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+    .picker { flex: 1 1 300px; min-width: 0; }
+    .picker label, .symbol-picker label { display: block; font-size: 11px; color: #666; margin-bottom: 3px; font-weight: 600; }
+    .picker select, .symbol-picker select { width: 100%; padding: 6px 8px; font-size: 13px; border: 1px solid #ccc; border-radius: 4px; background: #fff; }
+    .compare-form button { padding: 8px 18px; font-size: 14px; background: #1a1a2e; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; }
+
+    .suggest { font-size: 12px; line-height: 2.2; margin: 4px 0; }
+    .suggest a, .period-chips a { display: inline-block; line-height: 1.4; padding: 3px 10px; margin: 2px 2px 2px 4px; border: 1px solid #ccc; border-radius: 14px; background: #fff; color: #555; font-size: 12px; }
+    .period-chips { font-size: 12px; color: #666; }
+    .period-chips a.active { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+
+    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 12px 0 6px; }
+    .compare-col { background: #fff; padding: 14px; border: 1px solid #e0e0e0; border-radius: 6px; min-width: 0; }
+    .compare-col h2 { margin: 6px 0 4px; font-size: 16px; }
+    .sentence { font-size: 13px; line-height: 1.7; margin-top: 8px; word-break: keep-all; overflow-wrap: anywhere; }
+    .symbol-picker { margin-top: 12px; }
+    /* A·B 구분색 — 빨강·파랑은 상승·하락 표시에만 쓴다 */
+    .col-label { display: inline-block; padding: 2px 10px; color: #fff; font-size: 11px; font-weight: 600; border-radius: 3px; }
+    .col-label.col-a, th.col-a { background: #6a4fc3; }
+    .col-label.col-b, th.col-b { background: #a85c00; }
+
+    .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .pair-table td, .pair-table th { white-space: nowrap; }
+    .pair-table td:first-child { text-align: left; white-space: normal; word-break: keep-all; }
+    .pair-table tr.pre-row td { background: #fafafa; }
+    .pair-table tr.event-day-row td, .pair-table tr.path-row.first td { border-top: 2px solid #1a1a2e; }
+    .pair-table tr.path-row td { line-height: 1.5; }
+    .rest-assets > summary { cursor: pointer; font-size: 13px; font-weight: 600; padding: 6px 0; }
+    .compare-chart-wrap { position: relative; height: 340px; background: #fff; padding: 10px; border: 1px solid #e0e0e0; border-radius: 6px; }
+
+    @media (max-width: 640px) {
+        .compare-grid { grid-template-columns: 1fr; }
+        .compare-chart-wrap { height: 280px; padding: 6px; }
+        .pair-table td, .pair-table th { padding: 5px 6px; font-size: 12px; }
+        .pair-table .muted { font-size: 10px; }
+    }
+</style>
+
+{% if side_a and side_b %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3"></script>
+<script>
+const SIDES = [
+    { event: {{ side_a.event.id|tojson }}, symbol: {{ (side_a.symbol or '')|tojson }}, tag: "A", color: "#6a4fc3" },
+    { event: {{ side_b.event.id|tojson }}, symbol: {{ (side_b.symbol or '')|tojson }}, tag: "B", color: "#c26a00" },
+];
+const UNIT_SUFFIX = { pct: "%", bp: "bp", pt: "pt" };
+
+// 비교할 자산을 바꾸면 주소의 sa/sb만 바꿔 다시 연다
+function onSymbolChange(param, value) {
+    const url = new URL(window.location);
+    url.searchParams.set(param, value);
+    window.location = url.toString();
+}
+
+async function loadCompareChart() {
+    const canvas = document.getElementById("compareChart");
+    const results = await Promise.all(SIDES.map(s => s.symbol
+        ? fetch(`/api/prices/${s.event}/${encodeURIComponent(s.symbol)}`).then(r => r.json())
+        : { error: "no symbol" }));
+    if (results.some(r => r.error || !r.dates.length)) {
+        canvas.style.display = "none";
+        document.getElementById("compareEmpty").style.display = "block";
+        return;
+    }
+
+    // 사건일 기준 경과일(D+n)로 바꿔 두 경로를 한 축에 올린다. D-30 ~ D+365만 그린다
+    const maps = results.map(r => new Map(r.dates.map((d, i) =>
+        [Math.round((new Date(d) - new Date(r.anchor)) / 86400000), r.returns[i]])));
+    const days = [...new Set(maps.flatMap(m => [...m.keys()]))].filter(d => d >= -30 && d <= 365).sort((x, y) => x - y);
+    const units = results.map(r => UNIT_SUFFIX[r.unit]);
+    const same = units[0] === units[1];
+    const fmt = (v, u) => `${v > 0 ? '+' : ''}${v.toFixed(u === "bp" ? 0 : 2)}${u}`;
+    const day = d => `D${d > 0 ? '+' : ''}${d}`;
+    const tooLow = results.some(r => r.unit === "pct" && r.returns.some(v => v !== null && v < -100));
+
+    new Chart(canvas.getContext("2d"), {
+        type: "line",
+        data: { datasets: results.map((r, i) => ({
+            label: `${SIDES[i].tag} ${r.event_name} · ${r.asset_name}`,
+            data: days.map(d => ({ x: d, y: maps[i].get(d) ?? null })),
+            borderColor: SIDES[i].color, backgroundColor: SIDES[i].color,
+            borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0, spanGaps: true,
+        })) },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            scales: {
+                x: { type: "linear", min: days[0], max: days[days.length - 1], grid: { color: "#f2f2f2" },
+                     ticks: { stepSize: 60, maxRotation: 0, includeBounds: false, callback: v => day(v) } },
+                y: { min: tooLow ? -100 : undefined, grid: { color: "#f2f2f2" },
+                     title: { display: !same, text: `A ${units[0]} / B ${units[1]}` },
+                     ticks: { callback: v => `${v > 0 ? '+' : ''}${v}${same ? units[0] : ''}` } },
+            },
+            plugins: {
+                annotation: { annotations: {
+                    zeroLine: { type: "line", yMin: 0, yMax: 0, borderColor: "#999", borderWidth: 1 },
+                    eventLine: { type: "line", xMin: 0, xMax: 0, borderColor: "#444", borderWidth: 1.5, borderDash: [5, 3],
+                        label: { display: true, content: "D0", position: "start", backgroundColor: "#444", font: { size: 10 }, padding: 3 } },
+                } },
+                legend: { position: "bottom", labels: { font: { size: 11 }, boxWidth: 18, boxHeight: 1 } },
+                tooltip: { filter: item => item.parsed.y !== null, callbacks: {
+                    title: items => items.length ? day(days[items[0].dataIndex]) : "",
+                    label: item => `${item.dataset.label}: ${fmt(item.parsed.y, units[item.datasetIndex])}`,
+                } },
+            },
+        },
+    });
+}
+
+loadCompareChart();
+</script>
+{% endif %}

@@ -1,0 +1,29 @@
+{# 사건 설명 + 접힌 요약(무슨 일·배경·해석) + 저자 정성 가중치 #}
+<p class="event-desc">{{ event.description_ko|replace('**', '') }}</p>
+
+{% if summary %}
+<details class="event-summary">
+    <summary>사건 요약과 해석 보기</summary>
+    <dl>
+        <dt>무슨 일</dt><dd>{{ summary.what }}</dd>
+        <dt>배경</dt><dd>{{ summary.why }}</dd>
+        {% if summary.duration and summary.duration.milestones %}
+        <dt>전개</dt>
+        <dd>{% for m in summary.duration.milestones %}{{ m.date }} {{ m.label }}{% if not loop.last %} → {% endif %}{% endfor %}</dd>
+        {% endif %}
+        <dt>해석 <span class="tag">저자 검토 전</span></dt><dd>{{ summary.takeaway }}</dd>
+    </dl>
+</details>
+{% endif %}
+
+{% if attribution %}
+<details class="event-summary">
+    <summary>사건 성격 분해 <span class="tag">저자 정성 판단(측정값 아님)</span></summary>
+    <div class="attr-bar">
+        {% for key, label in [('political', '정치'), ('corporate', '오너/기업'), ('macro', '시장')] %}
+        {% if attribution[key] %}<div class="attr-seg attr-{{ key }}" style="width:{{ attribution[key] }}%;" title="{{ label }} {{ attribution[key] }}%">{% if attribution[key] >= 20 %}{{ label }} {{ attribution[key] }}%{% endif %}</div>{% endif %}
+        {% endfor %}
+    </div>
+    <p class="fine" style="margin-top:8px;">정치 {{ attribution.political }}% · 오너/기업 {{ attribution.corporate }}% · 시장 {{ attribution.macro }}%.{% if attribution.rationale %} {{ attribution.rationale }}{% endif %}</p>
+</details>
+{% endif %}

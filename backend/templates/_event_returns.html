@@ -1,0 +1,76 @@
+{# 비교군 대비 차이(마이크로) + 자산별 수익률 표: 핵심 자산 먼저, 나머지는 자산군별로 접기 #}
+{% import "_return_cell.html" as rc with context %}
+
+{% macro head() %}
+<thead><tr>
+    <th>자산</th>
+    {% for p in periods %}
+    <th class="{% if loop.index0 < pre_event_count %}pre-event{% elif p == 'D0' %}event-day{% endif %}">{{ 'D0 사건일' if p == 'D0' else p }}</th>
+    {% endfor %}
+</tr></thead>
+{% endmacro %}
+
+{% macro body(groups) %}
+<tbody>
+{% for title, lines in groups %}
+    <tr class="group-row"><th colspan="{{ periods|length + 1 }}"><span>{{ title }}</span></th></tr>
+    {% for line in lines %}
+    <tr>
+        <td class="asset-name" onclick="showChart('{{ line.symbol }}')">{{ line.name }}</td>
+        {% for c in line.cells %}
+        {% set cls = 'pre-event' if loop.index0 < pre_event_count else ('event-day' if c.period == 'D0' else '') %}
+        {% if c.row %}
+        <td class="{{ rc.value_class(c.row.return_pct) }} clickable-cell {{ cls }}" onclick="showChart('{{ line.symbol }}', '{{ c.period }}')" title="{{ rc.cell_title(c.row) }}">{{ rc.cell_text(c.row) }}</td>
+        {% else %}
+        <td class="cell-missing {{ cls }}" title="{{ c.missing[2] }}">{{ c.missing[1] }}</td>
+        {% endif %}
+        {% endfor %}
+    </tr>
+    {% endfor %}
+{% endfor %}
+</tbody>
+{% endmacro %}
+
+{% if diff_rows %}
+<h2>비교군 대비 차이 <span class="h2-note">직접영향 평균 − 비교군 평균 · 단순 차, 베타 미조정</span></h2>
+<div class="table-scroll">
+<table class="diff-table">
+    <thead><tr><th>시점</th><th>직접영향 평균</th><th>비교군 평균</th><th>차이</th></tr></thead>
+    <tbody>
+    {% for row in diff_rows %}
+    <tr>
+        <td>{{ 'D0 사건일' if row.period == 'D0' else row.period }}</td>
+        {% for v, text, gap in [(row.affected, format_value(row.affected), row.affected_gap), (row.comparable, format_value(row.comparable), row.comparable_gap),
+                                (row.diff, format_gap(row.diff), row.affected_gap if row.affected is none else row.comparable_gap)] %}
+        {% if v is none %}<td class="cell-missing" title="{{ gap[1] }}">{{ gap[0] }}</td>
+        {% else %}<td class="{{ rc.value_class(v) }}">{{ text }}</td>{% endif %}
+        {% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+<p class="fine">
+    비교군: {{ comparable_names|join(', ') }}. 시점마다 값이 있는 종목만 평균한다. 두 평균을 뺀 값일 뿐 시장 민감도(베타)나 종목 고유 요인을 걸러낸 초과수익률이 아니다.
+    {% if is_listing %}<br>상장 종목의 D0는 공모가 대비라 비교군과 빼지 않는다(—). 그 뒤 시점도 상장 종목은 첫날 종가, 비교군은 전일 종가가 기준이라 출발점이 하루 다르다.{% endif %}
+</p>
+{% endif %}
+
+<h2>자산별 수익률 <span class="h2-note">값을 누르면 차트가 열린다</span></h2>
+{% if view.core %}
+<div class="table-scroll">
+<table class="returns-table">{{ head() }}{{ body(view.core) }}</table>
+</div>
+{% else %}
+<p class="context-box">이 사건의 가격 데이터가 아직 없다.</p>
+{% endif %}
+{% if view.rest_count %}
+<details class="rest-assets">
+    <summary>나머지 자산 {{ view.rest_count }}개 보기 <span class="muted">{{ view.rest|map('first')|join(' · ') }}</span></summary>
+    <div class="table-scroll">
+    <table class="returns-table">{{ head() }}{{ body(view.rest) }}</table>
+    </div>
+</details>
+{% endif %}
+<p class="fine">빈 칸: ‘상장 전’ = 그날 아직 상장되지 않음 · ‘아직’ = 시점이 아직 오지 않음 · ‘—’ = 가격 없음(자료 시작 전·거래 종료 등)</p>
+{{ rc.footnotes(has_listing_base) }}

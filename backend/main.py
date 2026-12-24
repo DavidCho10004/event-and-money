@@ -27,6 +27,7 @@ from backend.services.hypothesis import run_all as run_hypotheses
 from backend.services.supply_demand import get_supply_demand
 from backend.services.buy_review import get_buy_review, get_stock_detail
 from backend.services.backtest_view import get_backtest_view
+from backend.routers.events import router as events_router
 
 app = FastAPI(title="Event & Money")
 
@@ -34,6 +35,8 @@ TEMPLATES_DIR = Path(__file__).parent / "templates"
 OUTPUTS_DIR = Path(__file__).parent.parent / "outputs"
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+app.state.templates = templates           # 라우터 모듈이 같은 템플릿 환경을 쓴다
+app.include_router(events_router)         # 사건 상세·비교·차트 API·OG 이미지
 # 수익률 표 공통 표기 — 단위별 포맷·휴장 표시·정의 문구 (정의: backend/services/return_def.py)
 templates.env.globals.update(
     format_value=return_def.format_value,
@@ -65,47 +68,6 @@ CATEGORY_NAMES = {
 }
 
 SCALE_NAMES = {"macro": "매크로", "micro": "마이크로"}
-
-# UI에서 사전(D-)과 사건일(D0) 사이에 시각적 구분선을 그릴 인덱스 — D0가 첫 사후 열
-PRE_EVENT_COUNT = 3
-
-EVENTS_JSON = Path(__file__).parent.parent / "data" / "events.json"
-
-def _load_summaries():
-    with open(EVENTS_JSON, "r", encoding="utf-8") as f:
-        return {e["id"]: e.get("summary") for e in json.load(f)}
-
-SUMMARIES = _load_summaries()
-
-
-# 차트에서 기준가 종류별로 보여줄 설명
-BASE_CAPTIONS = {
-    "prev_close": "사건 전일 종가 = 0%",
-    "listing_close": "상장 첫날 종가 = 0% (상장 전 가격 없음)",
-}
-
-
-def _load_window(db, symbol, start, end):
-    """start~end 구간의 가격 행 (날짜순)"""
-    return (
-        db.query(Price)
-        .filter(Price.symbol == symbol, Price.trade_date >= start, Price.trade_date <= end)
-        .order_by(Price.trade_date)
-        .all()
-    )
-
-
-def _base_dates(event, returns, symbols=("^GSPC", "^KS11")):
-    """대표 지수의 실제 기준 종가일 → [{name, date, days_before}]. 데이터가 없으면 date=None"""
-    names = {"^GSPC": "S&P 500", "^KS11": "KOSPI"}
-    # D+N 행의 date_base가 기준 종가일이다 (D-N 행은 N일 전 날짜)
-    found = {r.symbol: r.date_base for r in returns
-             if r.base_kind == "prev_close" and not r.period.startswith("D-")}
-    return [{
-        "name": names.get(s, s),
-        "date": found.get(s),
-        "days_before": (event.anchor - found[s]).days if s in found else None,
-    } for s in symbols]
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -155,242 +117,6 @@ def index(request: Request, category: str = Query(None), scale: str = Query(None
     })
 
 
-@app.get("/event/{key}", response_class=HTMLResponse)
-def event_detail(request: Request, key: str, db: Session = Depends(get_db)):
-    """사건 상세. key는 slug(권장) 또는 ID(하위호환). ID 접근 시 slug로 301 리다이렉트."""
-    event = db.query(Event).filter((Event.slug == key) | (Event.id == key)).first()
-
-    if not event:
-        return HTMLResponse("<h1>404</h1><p>사건을 찾을 수 없습니다. <a href='/'>목록으로</a></p>", status_code=404)
-
-    # canonical URL = slug
-    if event.slug and key == event.id:
-        return RedirectResponse(f"/event/{event.slug}", status_code=301)
-
-    event_id = event.id
-
-    returns = (
-        db.query(Return)
-        .filter(Return.event_id == event_id)
-        .order_by(Return.symbol, Return.period)
-        .all()
-    )
-
-    # symbol별로 그룹핑 + asset 정보 매핑
-    assets_map = {a.symbol: a for a in db.query(Asset).all()}
-    table = {}
-    for r in returns:
-        if r.symbol not in table:
-            asset = assets_map.get(r.symbol)
-            table[r.symbol] = {
-                "name_ko": asset.name_ko if asset else r.symbol,
-                "asset_class": asset.asset_class if asset else "",
-                "role": None,  # 'affected' | 'comparable' | None
-                "periods": {},
-            }
-        table[r.symbol]["periods"][r.period] = r
-
-    # ── 마이크로 사건: 3축 분해 + 직접영향/비교군 + CAR(초과수익률) ──
-    attribution = None
-    car_table = None
-    affected = json.loads(event.affected_entities) if (event and event.affected_entities) else []
-    comparable = json.loads(event.comparable_universe) if (event and event.comparable_universe) else []
-
-    if event and event.scale == "micro":
-        if event.attr_political is not None:
-            attribution = {
-                "political": event.attr_political,
-                "corporate": event.attr_corporate,
-                "macro": event.attr_macro,
-                "rationale": event.attr_rationale,
-            }
-
-        # 데이터가 아직 없는 affected/comparable도 placeholder 행으로 추가
-        # → 사건의 구조(어떤 한국 주식이 영향받는지)가 화면에서 즉시 보임
-        for s in (affected + comparable):
-            if s not in table:
-                asset = assets_map.get(s)
-                table[s] = {
-                    "name_ko": asset.name_ko if asset else s,
-                    "asset_class": asset.asset_class if asset else "",
-                    "role": None,
-                    "periods": {},  # 빈 dict → 모든 시점 셀이 —로 렌더
-                }
-
-        # 직접영향 → 비교군 → 나머지 순으로 테이블 재정렬 + role 태그
-        for s in affected:
-            if s in table:
-                table[s]["role"] = "affected"
-        for s in comparable:
-            if s in table:
-                table[s]["role"] = "comparable"
-        order = (
-            [s for s in affected if s in table]
-            + [s for s in comparable if s in table]
-            + [s for s in table if s not in affected and s not in comparable]
-        )
-        table = {s: table[s] for s in order}
-
-        # CAR = 직접영향 평균 수익률 − 비교군 평균 수익률 (시점별)
-        def _avg_return(symbols, period):
-            vals = [
-                float(table[s]["periods"][period].return_pct)
-                for s in symbols
-                if s in table and period in table[s]["periods"]
-                and table[s]["periods"][period].unit == "pct"  # bp·pt는 %와 평균낼 수 없음
-            ]
-            return sum(vals) / len(vals) if vals else None
-
-        if affected and comparable:
-            car_table = []
-            for p in PERIOD_ORDER:
-                a = _avg_return(affected, p)
-                c = _avg_return(comparable, p)
-                car_table.append({
-                    "period": p,
-                    "affected": a,
-                    "comparable": c,
-                    "car": (a - c) if (a is not None and c is not None) else None,
-                })
-            # 데이터가 하나도 없으면 섹션 자체를 숨김
-            if all(row["car"] is None for row in car_table):
-                car_table = None
-
-    missing_affected = [s for s in affected if s not in table] if affected else []
-
-    return templates.TemplateResponse("event_detail.html", {
-        "request": request,
-        "event": event,
-        "table": table,
-        "periods": PERIOD_ORDER,
-        "pre_event_count": PRE_EVENT_COUNT,
-        "category_names": CATEGORY_NAMES,
-        "summary": SUMMARIES.get(event_id),
-        "attribution": attribution,
-        "car_table": car_table,
-        "missing_affected": missing_affected,
-        "anchor": event.anchor,
-        "base_dates": _base_dates(event, returns),
-        "has_listing_base": any(r.base_kind != "prev_close" for r in returns),
-    })
-
-
-@app.get("/api/timeline/{event_id}")
-def api_timeline(event_id: str, db: Session = Depends(get_db)):
-    """마이크로 사건의 직접영향·비교군 자산 가격 추이를 한 번에 반환 (인라인 차트용).
-
-    윈도우:
-      - 기본: 사건일 -45 ~ +30
-      - announce_date가 사건일 7일 이상 앞이면 announce_date - 7부터 시작 (트랙C 사전반응)
-    값: 기준가(사건 전일 종가, 상장 종목은 상장 첫날 종가) = 0%, 일별 누적수익률 (%)
-    """
-    event = db.query(Event).filter(Event.id == event_id).first()
-    if not event:
-        return JSONResponse({"error": "event not found"}, status_code=404)
-
-    affected = json.loads(event.affected_entities) if event.affected_entities else []
-    comparable = json.loads(event.comparable_universe) if event.comparable_universe else []
-    all_symbols = list(dict.fromkeys(affected + comparable))  # 순서 유지 + 중복 제거
-    if not all_symbols:
-        return JSONResponse({
-            "event_id": event_id,
-            "event_date": str(event.event_date),
-            "anchor": str(event.anchor),
-            "announce_date": str(event.announce_date) if event.announce_date else None,
-            "series": [],
-        })
-
-    # 윈도우 결정
-    anchor = event.anchor
-    default_start = anchor - timedelta(days=45)
-    if event.announce_date and event.announce_date < anchor - timedelta(days=7):
-        start = event.announce_date - timedelta(days=7)
-    else:
-        start = default_start
-    end = anchor + timedelta(days=30)
-
-    assets_map = {a.symbol: a for a in db.query(Asset).filter(Asset.symbol.in_(all_symbols)).all()}
-
-    series = []
-    for symbol in all_symbols:
-        prices = _load_window(db, symbol, start, end)
-        asset = assets_map.get(symbol)
-        base, base_kind = return_def.resolve_base(
-            {p.trade_date: p for p in prices}, anchor, asset.asset_class if asset else None)
-        if base is None:
-            continue
-        base_price = float(base.adj_close)
-
-        series.append({
-            "symbol": symbol,
-            "name": asset.name_ko if asset else symbol,
-            "role": "affected" if symbol in affected else "comparable",
-            "base_date": str(base.trade_date),
-            "base_kind": base_kind,
-            "data": [
-                {"date": str(p.trade_date), "value": round((float(p.adj_close) / base_price - 1) * 100, 2)}
-                for p in prices
-            ],
-        })
-
-    return JSONResponse({
-        "event_id": event_id,
-        "event_date": str(event.event_date),
-        "anchor": str(anchor),
-        "base_caption": BASE_CAPTIONS["prev_close"],
-        "announce_date": str(event.announce_date) if event.announce_date else None,
-        "series": series,
-    })
-
-
-@app.get("/api/prices/{event_id}/{symbol}")
-def api_prices(event_id: str, symbol: str, db: Session = Depends(get_db)):
-    """사건 기준 D-30~D+365 가격 데이터를 JSON으로 반환.
-
-    returns 값은 표(returns 테이블)와 같은 기준가·단위를 쓴다: 기준가 = anchor 직전 거래일 종가,
-    unit = pct | bp(금리) | pt(VIX).
-    """
-    event = db.query(Event).filter(Event.id == event_id).first()
-    if not event:
-        return JSONResponse({"error": "event not found"}, status_code=404)
-
-    asset = db.query(Asset).filter(Asset.symbol == symbol).first()
-
-    anchor = event.anchor
-    prices = _load_window(db, symbol, anchor - timedelta(days=45), anchor + timedelta(days=400))
-    base, base_kind = return_def.resolve_base(
-        {p.trade_date: p for p in prices}, anchor, asset.asset_class if asset else None)
-    if base is None:
-        return JSONResponse({"error": "기준 종가 미확보"}, status_code=404)
-
-    base_price = float(base.adj_close)
-    unit = return_def.unit_for(asset.asset_class if asset else None)
-
-    def change(price):
-        """기준가 대비 변화량. 계산 불가면 None (차트에서 빈 칸)"""
-        v = return_def.calc_change(base_price, float(price), unit)
-        return round(v, 2) if v is not None else None
-
-    data = {
-        "event_id": event_id,
-        "event_date": str(event.event_date),
-        "event_name": event.name_ko,
-        "symbol": symbol,
-        "asset_name": asset.name_ko if asset else symbol,
-        "yahoo_symbol": asset.yahoo_symbol if asset else symbol,
-        "dates": [str(p.trade_date) for p in prices],
-        "unit": unit,
-        "returns": [change(p.adj_close) for p in prices],
-        "prices": [round(float(p.adj_close), 2) for p in prices],
-        "base_price": round(base_price, 2),
-        "base_date": str(base.trade_date),
-        "base_kind": base_kind,
-        "base_caption": BASE_CAPTIONS[base_kind].replace("0%", "0" if unit != "pct" else "0%"),
-        "anchor": str(anchor),
-    }
-    return JSONResponse(data)
-
-
 SUMMARY_ASSETS = [
     "^GSPC", "^IXIC", "^KS11", "^N225",
     "CL=F", "GC=F", "DX-Y.NYB",
@@ -414,14 +140,6 @@ SUMMARY_ASSETS_KR = [
 ]
 
 
-def _is_korean_event(event):
-    """affected_entities나 comparable_universe에 .KS 종목이 있으면 한국 사건으로 판정"""
-    for field in (event.affected_entities, event.comparable_universe):
-        if field and ".KS" in field:
-            return True
-    return False
-
-
 # 색 단계 경계 (작은 쪽부터 4개 → 5단계). 단위마다 '큰 변동'의 크기가 다르다
 HEATMAP_THRESHOLDS = {
     "pct": (2, 5, 10, 20),
@@ -438,21 +156,6 @@ def _heatmap_cell_class(v, unit="pct"):
         return "cell-zero"
     level = 1 + sum(abs(v) > t for t in HEATMAP_THRESHOLDS[unit])
     return f"cell-{'pos' if v > 0 else 'neg'}-{level}"
-
-
-@app.get("/og/{key}.png")
-def og_image(key: str, db: Session = Depends(get_db)):
-    """사건별 OG 이미지(1200x630 PNG) 동적 생성. 30분 캐시."""
-    from backend.services.og_image import render_event_og
-
-    event = db.query(Event).filter((Event.slug == key) | (Event.id == key)).first()
-
-    if not event:
-        return Response(status_code=404)
-
-    png = render_event_og(event)
-    return Response(content=png, media_type="image/png",
-                    headers={"Cache-Control": "public, max-age=1800"})
 
 
 @app.get("/heatmap", response_class=HTMLResponse)
@@ -531,79 +234,6 @@ def heatmap(request: Request,
         "category_names": CATEGORY_NAMES,
         "has_listing_base": any(r.base_kind != "prev_close" for r in returns),
     })
-
-
-def _default_compare_symbol(event, returns_by_symbol):
-    """비교 화면에서 자동 선택될 대표 자산.
-
-    우선순위:
-      1) affected_entities[0] (수익률 데이터가 있을 때)
-      2) 한국 사건이면 ^KS11 → ^GSPC 순, 그 외엔 ^GSPC → ^KS11 순
-      3) 데이터 있는 첫 자산
-    """
-    if event.affected_entities:
-        affected = json.loads(event.affected_entities)
-        for s in affected:
-            if s in returns_by_symbol:
-                return s
-    # 사건 성격에 따라 벤치마크 우선순위 전환
-    preferred = ("^KS11", "^GSPC") if _is_korean_event(event) else ("^GSPC", "^KS11")
-    for p in preferred:
-        if p in returns_by_symbol:
-            return p
-    return next(iter(returns_by_symbol), None)
-
-
-def _event_compare_data(db, event_id, override_symbol=None):
-    """단일 사건의 비교용 데이터 묶음.
-
-    반환: dict(event, table_row(symbol+periods 매핑), default_symbol, attribution)
-    """
-    event = db.query(Event).filter(Event.id == event_id).first()
-    if not event:
-        return None
-
-    returns = (
-        db.query(Return)
-        .filter(Return.event_id == event_id)
-        .order_by(Return.symbol, Return.period)
-        .all()
-    )
-    returns_by_symbol = {}
-    for r in returns:
-        returns_by_symbol.setdefault(r.symbol, {})[r.period] = r
-
-    symbol = override_symbol if override_symbol in returns_by_symbol \
-        else _default_compare_symbol(event, returns_by_symbol)
-
-    asset = db.query(Asset).filter(Asset.symbol == symbol).first() if symbol else None
-    periods_data = returns_by_symbol.get(symbol, {}) if symbol else {}
-
-    attribution = None
-    if event.scale == "micro" and event.attr_political is not None:
-        attribution = {
-            "political": event.attr_political,
-            "corporate": event.attr_corporate,
-            "macro": event.attr_macro,
-            "rationale": event.attr_rationale,
-        }
-
-    affected = json.loads(event.affected_entities) if event.affected_entities else []
-    comparable = json.loads(event.comparable_universe) if event.comparable_universe else []
-
-    return {
-        "event": event,
-        "symbol": symbol,
-        "asset_name": asset.name_ko if asset else (symbol or ""),
-        "yahoo_symbol": asset.yahoo_symbol if asset else symbol,
-        "periods_data": periods_data,
-        "has_listing_base": any(r.base_kind != "prev_close" for r in periods_data.values()),
-        "attribution": attribution,
-        "available_symbols": sorted(returns_by_symbol.keys()),
-        "affected_entities": affected,
-        "comparable_universe": comparable,
-        "is_korean": any(".KS" in s for s in (affected + comparable)),
-    }
 
 
 @app.get("/hypothesis", response_class=HTMLResponse)
@@ -687,34 +317,6 @@ def supply_demand_page(request: Request,
 def api_supply_demand(market: str = Query("KOSPI"), freq: str = Query("W")):
     """수급 시계열 + 상관계수 JSON (탭/주기 토글 시 재조회용)"""
     return JSONResponse(get_supply_demand(market, freq))
-
-
-@app.get("/compare", response_class=HTMLResponse)
-def compare(request: Request,
-            a: str = Query(None), b: str = Query(None),
-            sa: str = Query(None), sb: str = Query(None),
-            db: Session = Depends(get_db)):
-    """두 사건을 나란히 비교. 쿼리: a, b (event_id) / sa, sb (각 사건 대표 자산 override)"""
-    events_all = db.query(Event).order_by(Event.event_date.desc()).all()
-    # 드롭다운용 그룹화 (매크로/마이크로)
-    events_macro = [e for e in events_all if (e.scale or "macro") == "macro"]
-    events_micro = [e for e in events_all if e.scale == "micro"]
-
-    side_a = _event_compare_data(db, a, sa) if a else None
-    side_b = _event_compare_data(db, b, sb) if b else None
-
-    return templates.TemplateResponse("compare.html", {
-        "request": request,
-        "events_all": events_all,
-        "events_macro": events_macro,
-        "events_micro": events_micro,
-        "side_a": side_a,
-        "side_b": side_b,
-        "a": a, "b": b,
-        "periods": PERIOD_ORDER,
-        "pre_event_count": PRE_EVENT_COUNT,
-        "category_names": CATEGORY_NAMES,
-    })
 
 
 if __name__ == "__main__":
