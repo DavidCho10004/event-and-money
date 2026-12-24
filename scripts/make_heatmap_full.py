@@ -100,7 +100,7 @@ def make_heatmap_full():
                 Return.symbol == sym,
                 Return.period == "D+30",
             ).first()
-            row.append(float(r.return_pct) if r else np.nan)
+            row.append(float(r.return_pct) if r and r.unit == "pct" else np.nan)
         matrix.append(row)
         row_labels.append(f"{e.id} {e.name_ko[:16]}")
 

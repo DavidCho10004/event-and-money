@@ -21,6 +21,8 @@ from sqlalchemy.orm import Session
 
 from backend.db.database import get_db
 from backend.models import Event, Asset, Price, Return
+from backend.services import return_def
+from backend.services.return_def import PERIOD_ORDER
 from backend.services.hypothesis import run_all as run_hypotheses
 from backend.services.supply_demand import get_supply_demand
 from backend.services.buy_review import get_buy_review, get_stock_detail
@@ -32,6 +34,15 @@ TEMPLATES_DIR = Path(__file__).parent / "templates"
 OUTPUTS_DIR = Path(__file__).parent.parent / "outputs"
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+# 수익률 표 공통 표기 — 단위별 포맷·휴장 표시·정의 문구 (정의: backend/services/return_def.py)
+templates.env.globals.update(
+    format_value=return_def.format_value,
+    is_lagged=return_def.is_lagged,
+    return_definition=return_def.DEFINITION_NOTE,
+    timezone_note=return_def.TIMEZONE_NOTE,
+    lag_note=return_def.LAG_NOTE,
+    listing_note=return_def.LISTING_NOTE,
+)
 
 if OUTPUTS_DIR.exists():
     app.mount("/outputs", StaticFiles(directory=str(OUTPUTS_DIR)), name="outputs")
@@ -39,7 +50,7 @@ if OUTPUTS_DIR.exists():
 CATEGORY_NAMES = {
     "war": "전쟁/군사",
     "financial": "금융위기",
-    "pandemic": "팬데믹/재난",
+    "pandemic": "팬데믹/재난/기타 위기",
     "policy": "정책/통화",
     "industry": "산업/기술",
     # 마이크로 사건 카테고리
@@ -54,8 +65,7 @@ CATEGORY_NAMES = {
 
 SCALE_NAMES = {"macro": "매크로", "micro": "마이크로"}
 
-PERIOD_ORDER = ["D-30", "D-7", "D-1", "D+1", "D+7", "D+30", "D+180", "D+365"]
-# UI에서 D-와 D+ 사이에 시각적 구분선을 그릴 인덱스
+# UI에서 사전(D-)과 사건일(D0) 사이에 시각적 구분선을 그릴 인덱스 — D0가 첫 사후 열
 PRE_EVENT_COUNT = 3
 
 EVENTS_JSON = Path(__file__).parent.parent / "data" / "events.json"
@@ -65,6 +75,36 @@ def _load_summaries():
         return {e["id"]: e.get("summary") for e in json.load(f)}
 
 SUMMARIES = _load_summaries()
+
+
+# 차트에서 기준가 종류별로 보여줄 설명
+BASE_CAPTIONS = {
+    "prev_close": "사건 전일 종가 = 0%",
+    "listing_close": "상장 첫날 종가 = 0% (상장 전 가격 없음)",
+}
+
+
+def _load_window(db, symbol, start, end):
+    """start~end 구간의 가격 행 (날짜순)"""
+    return (
+        db.query(Price)
+        .filter(Price.symbol == symbol, Price.trade_date >= start, Price.trade_date <= end)
+        .order_by(Price.trade_date)
+        .all()
+    )
+
+
+def _base_dates(event, returns, symbols=("^GSPC", "^KS11")):
+    """대표 지수의 실제 기준 종가일 → [{name, date, days_before}]. 데이터가 없으면 date=None"""
+    names = {"^GSPC": "S&P 500", "^KS11": "KOSPI"}
+    # D+N 행의 date_base가 기준 종가일이다 (D-N 행은 N일 전 날짜)
+    found = {r.symbol: r.date_base for r in returns
+             if r.base_kind == "prev_close" and not r.period.startswith("D-")}
+    return [{
+        "name": names.get(s, s),
+        "date": found.get(s),
+        "days_before": (event.anchor - found[s]).days if s in found else None,
+    } for s in symbols]
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -196,6 +236,7 @@ def event_detail(request: Request, key: str, db: Session = Depends(get_db)):
                 float(table[s]["periods"][period].return_pct)
                 for s in symbols
                 if s in table and period in table[s]["periods"]
+                and table[s]["periods"][period].unit == "pct"  # bp·pt는 %와 평균낼 수 없음
             ]
             return sum(vals) / len(vals) if vals else None
 
@@ -227,6 +268,9 @@ def event_detail(request: Request, key: str, db: Session = Depends(get_db)):
         "attribution": attribution,
         "car_table": car_table,
         "missing_affected": missing_affected,
+        "anchor": event.anchor,
+        "base_dates": _base_dates(event, returns),
+        "has_listing_base": any(r.base_kind != "prev_close" for r in returns),
     })
 
 
@@ -237,7 +281,7 @@ def api_timeline(event_id: str, db: Session = Depends(get_db)):
     윈도우:
       - 기본: 사건일 -45 ~ +30
       - announce_date가 사건일 7일 이상 앞이면 announce_date - 7부터 시작 (트랙C 사전반응)
-    값: 사건일(D=0) 가격 = 0%, 이후 일별 누적수익률 (%)
+    값: 기준가(사건 전일 종가, 상장 종목은 상장 첫날 종가) = 0%, 일별 누적수익률 (%)
     """
     event = db.query(Event).filter(Event.id == event_id).first()
     if not event:
@@ -250,46 +294,39 @@ def api_timeline(event_id: str, db: Session = Depends(get_db)):
         return JSONResponse({
             "event_id": event_id,
             "event_date": str(event.event_date),
+            "anchor": str(event.anchor),
             "announce_date": str(event.announce_date) if event.announce_date else None,
             "series": [],
         })
 
     # 윈도우 결정
-    default_start = event.event_date - timedelta(days=45)
-    if event.announce_date and event.announce_date < event.event_date - timedelta(days=7):
+    anchor = event.anchor
+    default_start = anchor - timedelta(days=45)
+    if event.announce_date and event.announce_date < anchor - timedelta(days=7):
         start = event.announce_date - timedelta(days=7)
     else:
         start = default_start
-    end = event.event_date + timedelta(days=30)
+    end = anchor + timedelta(days=30)
 
     assets_map = {a.symbol: a for a in db.query(Asset).filter(Asset.symbol.in_(all_symbols)).all()}
 
     series = []
     for symbol in all_symbols:
-        prices = (
-            db.query(Price)
-            .filter(Price.symbol == symbol, Price.trade_date >= start, Price.trade_date <= end)
-            .order_by(Price.trade_date)
-            .all()
-        )
-        if not prices:
+        prices = _load_window(db, symbol, start, end)
+        base, base_kind = return_def.resolve_base({p.trade_date: p for p in prices}, anchor)
+        if base is None:
             continue
-
-        # 기준가 = 사건일 당일 또는 직전 거래일 (정상화 기준)
-        base = None
-        for p in prices:
-            if p.trade_date <= event.event_date:
-                base = float(p.adj_close)
-        if not base:
-            continue
+        base_price = float(base.adj_close)
 
         asset = assets_map.get(symbol)
         series.append({
             "symbol": symbol,
             "name": asset.name_ko if asset else symbol,
             "role": "affected" if symbol in affected else "comparable",
+            "base_date": str(base.trade_date),
+            "base_kind": base_kind,
             "data": [
-                {"date": str(p.trade_date), "value": round((float(p.adj_close) / base - 1) * 100, 2)}
+                {"date": str(p.trade_date), "value": round((float(p.adj_close) / base_price - 1) * 100, 2)}
                 for p in prices
             ],
         })
@@ -297,6 +334,8 @@ def api_timeline(event_id: str, db: Session = Depends(get_db)):
     return JSONResponse({
         "event_id": event_id,
         "event_date": str(event.event_date),
+        "anchor": str(anchor),
+        "base_caption": BASE_CAPTIONS["prev_close"],
         "announce_date": str(event.announce_date) if event.announce_date else None,
         "series": series,
     })
@@ -304,31 +343,30 @@ def api_timeline(event_id: str, db: Session = Depends(get_db)):
 
 @app.get("/api/prices/{event_id}/{symbol}")
 def api_prices(event_id: str, symbol: str, db: Session = Depends(get_db)):
-    """사건 기준 D-30~D+365 가격 데이터를 JSON으로 반환"""
+    """사건 기준 D-30~D+365 가격 데이터를 JSON으로 반환.
+
+    returns 값은 표(returns 테이블)와 같은 기준가·단위를 쓴다: 기준가 = anchor 직전 거래일 종가,
+    unit = pct | bp(금리) | pt(VIX).
+    """
     event = db.query(Event).filter(Event.id == event_id).first()
     if not event:
         return JSONResponse({"error": "event not found"}, status_code=404)
 
     asset = db.query(Asset).filter(Asset.symbol == symbol).first()
 
-    start = event.event_date - timedelta(days=45)
-    end = event.event_date + timedelta(days=400)
+    anchor = event.anchor
+    prices = _load_window(db, symbol, anchor - timedelta(days=45), anchor + timedelta(days=400))
+    base, base_kind = return_def.resolve_base({p.trade_date: p for p in prices}, anchor)
+    if base is None:
+        return JSONResponse({"error": "기준 종가 미확보"}, status_code=404)
 
-    prices = (
-        db.query(Price)
-        .filter(Price.symbol == symbol, Price.trade_date >= start, Price.trade_date <= end)
-        .order_by(Price.trade_date)
-        .all()
-    )
+    base_price = float(base.adj_close)
+    unit = return_def.unit_for(asset.asset_class if asset else None)
 
-    # 기준가 = event_date 당일 또는 직전 거래일
-    base_price = None
-    for p in prices:
-        if p.trade_date <= event.event_date:
-            base_price = float(p.adj_close)
-
-    if not base_price:
-        base_price = float(prices[0].adj_close) if prices else 1
+    def change(price):
+        """기준가 대비 변화량. 계산 불가면 None (차트에서 빈 칸)"""
+        v = return_def.calc_change(base_price, float(price), unit)
+        return round(v, 2) if v is not None else None
 
     data = {
         "event_id": event_id,
@@ -338,10 +376,14 @@ def api_prices(event_id: str, symbol: str, db: Session = Depends(get_db)):
         "asset_name": asset.name_ko if asset else symbol,
         "yahoo_symbol": asset.yahoo_symbol if asset else symbol,
         "dates": [str(p.trade_date) for p in prices],
-        "returns": [round((float(p.adj_close) / base_price - 1) * 100, 2) for p in prices],
+        "unit": unit,
+        "returns": [change(p.adj_close) for p in prices],
         "prices": [round(float(p.adj_close), 2) for p in prices],
         "base_price": round(base_price, 2),
-        "base_date": str(event.event_date),
+        "base_date": str(base.trade_date),
+        "base_kind": base_kind,
+        "base_caption": BASE_CAPTIONS[base_kind].replace("0%", "0" if unit != "pct" else "0%"),
+        "anchor": str(anchor),
     }
     return JSONResponse(data)
 
@@ -377,20 +419,22 @@ def _is_korean_event(event):
     return False
 
 
-def _heatmap_cell_class(v):
-    """수익률(%)을 5단계 빨강/파랑 색상 클래스로 매핑. 한국식: 상승=빨강."""
+# 색 단계 경계 (작은 쪽부터 4개 → 5단계). 단위마다 '큰 변동'의 크기가 다르다
+HEATMAP_THRESHOLDS = {
+    "pct": (2, 5, 10, 20),
+    "bp": (10, 25, 50, 100),
+    "pt": (2, 5, 10, 20),
+}
+
+
+def _heatmap_cell_class(v, unit="pct"):
+    """변화량을 5단계 빨강/파랑 색상 클래스로 매핑. 한국식: 상승=빨강. 0은 중립(회색)."""
     if v is None:
         return "cell-na"
-    if v > 20: return "cell-pos-5"
-    if v > 10: return "cell-pos-4"
-    if v > 5:  return "cell-pos-3"
-    if v > 2:  return "cell-pos-2"
-    if v > 0:  return "cell-pos-1"
-    if v > -2:  return "cell-neg-1"
-    if v > -5:  return "cell-neg-2"
-    if v > -10: return "cell-neg-3"
-    if v > -20: return "cell-neg-4"
-    return "cell-neg-5"
+    if v == 0:
+        return "cell-zero"
+    level = 1 + sum(abs(v) > t for t in HEATMAP_THRESHOLDS[unit])
+    return f"cell-{'pos' if v > 0 else 'neg'}-{level}"
 
 
 @app.get("/og/{key}.png")
@@ -458,7 +502,7 @@ def heatmap(request: Request,
             )
             .all()
         )
-    matrix = {(r.event_id, r.symbol): float(r.return_pct) for r in returns}
+    matrix = {(r.event_id, r.symbol): r for r in returns}
 
     scale_counts = dict(db.query(Event.scale, func.count()).group_by(Event.scale).all())
 
@@ -466,8 +510,10 @@ def heatmap(request: Request,
     for e in events:
         cells = []
         for a in asset_list:
-            v = matrix.get((e.id, a.symbol))
-            cells.append({"value": v, "cls": _heatmap_cell_class(v)})
+            r = matrix.get((e.id, a.symbol))
+            v = float(r.return_pct) if r else None
+            cells.append({"row": r, "value": v,
+                          "cls": _heatmap_cell_class(v, r.unit if r else "pct")})
         rows.append({"event": e, "cells": cells})
 
     return templates.TemplateResponse("heatmap.html", {
@@ -480,6 +526,7 @@ def heatmap(request: Request,
         "assets_mode": assets,
         "scale_counts": scale_counts,
         "category_names": CATEGORY_NAMES,
+        "has_listing_base": any(r.base_kind != "prev_close" for r in returns),
     })
 
 
@@ -547,6 +594,7 @@ def _event_compare_data(db, event_id, override_symbol=None):
         "asset_name": asset.name_ko if asset else (symbol or ""),
         "yahoo_symbol": asset.yahoo_symbol if asset else symbol,
         "periods_data": periods_data,
+        "has_listing_base": any(r.base_kind != "prev_close" for r in periods_data.values()),
         "attribution": attribution,
         "available_symbols": sorted(returns_by_symbol.keys()),
         "affected_entities": affected,

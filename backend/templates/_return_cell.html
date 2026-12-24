@@ -1,0 +1,19 @@
+{# 수익률 셀 공통 매크로 — event_detail / compare / heatmap 공용. r = Return 행 #}
+
+{# 상승=빨강(positive), 하락=파랑(negative), 0=중립 #}
+{% macro value_class(v) %}{% if v > 0 %}positive{% elif v < 0 %}negative{% else %}neutral{% endif %}{% endmacro %}
+
+{# 단위별 값 + 휴장으로 날짜가 크게 어긋난 셀 표시(†) #}
+{% macro cell_text(r, digits=none) %}{{ format_value(r.return_pct, r.unit, digits) }}{% if is_lagged(r) %}<sup class="lag-mark">†</sup>{% endif %}{% endmacro %}
+
+{# 툴팁: 시작일→종료일 (가격) #}
+{% macro cell_title(r) %}{% if r.base_kind == 'ipo_price' %}공모가 {{ '{:,.0f}'.format(r.price_base) }}원 → {{ r.date_end }} 종가 {{ '{:,.0f}'.format(r.price_end) }}원 (미조정){% else %}{{ r.date_base }}→{{ r.date_end }} ({{ '%.2f'|format(r.price_base) }} → {{ '%.2f'|format(r.price_end) }}){% if r.base_kind == 'listing_close' %} · 기준가=상장 첫날 종가{% endif %}{% endif %}{% if is_lagged(r) %} † 휴장 등으로 목표일과 {{ [r.base_lag or 0, r.end_lag or 0]|max }}일 차이{% endif %}{% endmacro %}
+
+{# 표 아래 정의 문구 #}
+{% macro footnotes(has_listing=false) %}
+<p style="font-size:11px; color:#888; margin-top:8px; line-height:1.6;">
+    {{ return_definition }}<br>
+    {{ timezone_note }}<br>
+    {{ lag_note }}{% if has_listing %}<br>{{ listing_note }}{% endif %}
+</p>
+{% endmacro %}

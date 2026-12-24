@@ -5,12 +5,13 @@ events.json, assets.json → DB 시딩 스크립트
     python -m backend.db.seed_data
 
 기능:
-1. events 테이블에 마이크로 사건용 컬럼이 없으면 ALTER TABLE로 추가 (SQLite 마이그레이션)
-2. events.json, assets.json을 DB에 시딩 (기존 행은 attribution/affected_entities 등 갱신)
+1. events·returns 테이블에 새 컬럼이 없으면 ALTER TABLE로 추가 (SQLite 마이그레이션)
+2. events.json, assets.json을 DB에 시딩 (JSON이 진실 — 기존 행도 모든 컬럼을 JSON 값으로 덮어씀)
 """
 import json
 import logging
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 from sqlalchemy import text, inspect
@@ -25,103 +26,138 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 EVENTS_JSON = PROJECT_ROOT / "data" / "events.json"
 ASSETS_JSON = PROJECT_ROOT / "data" / "assets.json"
 
-# 마이크로 사건용 신규 컬럼 (SQLite ALTER TABLE 마이그레이션 대상)
-MICRO_COLUMNS = [
-    ("scale", "VARCHAR(10) DEFAULT 'macro'"),
-    ("attr_political", "INTEGER"),
-    ("attr_corporate", "INTEGER"),
-    ("attr_macro", "INTEGER"),
-    ("attr_rationale", "TEXT"),
-    ("affected_entities", "TEXT"),
-    ("comparable_universe", "TEXT"),
-    ("announce_date", "DATE"),  # 트랙C 사전반응 분석용 (공시·보도일)
-    ("slug", "VARCHAR(80)"),    # URL slug
-]
+# 기존 DB 파일에 없을 수 있는 컬럼 (SQLite ALTER TABLE 마이그레이션 대상)
+EVENT_COLUMNS = {
+    "scale": "VARCHAR(10) DEFAULT 'macro'",
+    "attr_political": "INTEGER",
+    "attr_corporate": "INTEGER",
+    "attr_macro": "INTEGER",
+    "attr_rationale": "TEXT",
+    "affected_entities": "TEXT",
+    "comparable_universe": "TEXT",
+    "announce_date": "DATE",        # 트랙C 사전반응 분석용 (공시·보도일)
+    "slug": "VARCHAR(80)",          # URL slug
+    "shock_date": "DATE",           # 시장 충격 개시일 (수익률 기준일로 우선 사용)
+    "date_basis": "TEXT",           # 날짜가 무엇을 가리키는지 1줄
+    "energy_shock": "VARCHAR(10)",  # supply | demand | accident | none
+    "ipo_price": "NUMERIC(18, 2)",
+    "ipo_price_source": "TEXT",
+    "open_d0": "NUMERIC(18, 2)",
+    "close_d0": "NUMERIC(18, 2)",
+    "limit_up_day1": "BOOLEAN",
+    "hyp_tags": "TEXT",             # JSON list
+}
+RETURN_COLUMNS = {
+    "unit": "VARCHAR(4) DEFAULT 'pct'",
+    "base_lag": "INTEGER",
+    "end_lag": "INTEGER",
+    "base_kind": "VARCHAR(16) DEFAULT 'prev_close'",
+}
 
 
-def migrate_events_table():
-    """events 테이블에 없는 컬럼이 있으면 추가 (SQLite/PG 공용)"""
+def _ensure_columns(table, columns):
+    """테이블에 없는 컬럼만 ALTER TABLE로 추가 (이미 있으면 무시, SQLite/PG 공용).
+
+    columns: {컬럼명: SQL 타입}. 테이블 자체가 없으면 create_all이 만들 것이므로 건너뛴다.
+    """
     inspector = inspect(engine)
-    if "events" not in inspector.get_table_names():
-        # 테이블 자체가 없으면 SQLAlchemy create_all에서 생성될 것
+    if table not in inspector.get_table_names():
         return
-
-    existing = {col["name"] for col in inspector.get_columns("events")}
+    existing = {col["name"] for col in inspector.get_columns(table)}
     with engine.begin() as conn:
-        for col_name, col_type in MICRO_COLUMNS:
+        for col_name, col_type in columns.items():
             if col_name in existing:
                 continue
-            sql = f"ALTER TABLE events ADD COLUMN {col_name} {col_type}"
+            sql = f"ALTER TABLE {table} ADD COLUMN {col_name} {col_type}"
             logger.info("MIGRATE: %s", sql)
             conn.execute(text(sql))
 
 
+def migrate_tables():
+    """모델에 추가된 컬럼을 기존 DB에 반영"""
+    _ensure_columns("events", EVENT_COLUMNS)
+    _ensure_columns("returns", RETURN_COLUMNS)
+
+
+def _event_fields(row):
+    """events.json 한 건 → Event 컬럼 값 dict (id 제외). JSON에 없는 값은 None/False."""
+    def to_date(key):
+        return date.fromisoformat(row[key]) if row.get(key) else None
+
+    def to_json(key):
+        return json.dumps(row[key], ensure_ascii=False) if row.get(key) else None
+
+    def to_decimal(key):
+        # DB 컬럼(Numeric)과 같은 타입으로 맞춰야 재실행 때 '변경됨'으로 오인하지 않는다
+        return Decimal(str(row[key])) if row.get(key) is not None else None
+
+    attribution = row.get("attribution") or {}
+    return {
+        "name_ko": row["name_ko"],
+        "name_en": row["name_en"],
+        "event_date": date.fromisoformat(row["event_date"]),
+        "shock_date": to_date("shock_date"),
+        "date_basis": row.get("date_basis"),
+        "announce_date": to_date("announce_date"),
+        "category": row["category"],
+        "sub_type": row.get("sub_type"),
+        "description_ko": row.get("description_ko"),
+        "description_en": row.get("description_en"),
+        "energy_impact": row.get("energy_impact", False),
+        "energy_shock": row.get("energy_shock"),
+        "scale": row.get("scale", "macro"),
+        "attr_political": attribution.get("political"),
+        "attr_corporate": attribution.get("corporate"),
+        "attr_macro": attribution.get("macro"),
+        "attr_rationale": row.get("attribution_rationale"),
+        "affected_entities": to_json("affected_entities"),
+        "comparable_universe": to_json("comparable_universe"),
+        "slug": row.get("slug"),
+        "ipo_price": to_decimal("ipo_price"),
+        "ipo_price_source": row.get("ipo_price_source"),
+        "open_d0": to_decimal("open_d0"),
+        "close_d0": to_decimal("close_d0"),
+        "limit_up_day1": row.get("limit_up_day1", False),
+        "hyp_tags": to_json("hyp_tags"),
+    }
+
+
 def seed_events():
-    """data/events.json → events 테이블 (upsert: 기존 행도 마이크로 필드 갱신)"""
+    """data/events.json → events 테이블 (업서트).
+
+    JSON이 진실이다: 기존 행도 모든 컬럼을 JSON 값으로 덮어쓴다.
+    DB에만 있는 사건은 지우지 않고 경고만 남긴다.
+    """
     with open(EVENTS_JSON, "r", encoding="utf-8") as f:
         events_data = json.load(f)
 
     db = SessionLocal()
     try:
-        inserted, updated = 0, 0
+        inserted, updated, unchanged = 0, 0, 0
+        existing = {e.id: e for e in db.query(Event).all()}
         for row in events_data:
-            scale = row.get("scale", "macro")
-            attribution = row.get("attribution") or {}
-            attr_political = attribution.get("political")
-            attr_corporate = attribution.get("corporate")
-            attr_macro = attribution.get("macro")
-            attr_rationale = row.get("attribution_rationale")
-            affected = row.get("affected_entities")
-            comparable = row.get("comparable_universe")
-            announce_date = (
-                date.fromisoformat(row["announce_date"]) if row.get("announce_date") else None
-            )
-            slug = row.get("slug")
-
-            affected_json = json.dumps(affected, ensure_ascii=False) if affected else None
-            comparable_json = json.dumps(comparable, ensure_ascii=False) if comparable else None
-
-            event = db.query(Event).filter(Event.id == row["id"]).first()
-            if event:
-                # 기존 행: 마이크로 필드만 갱신 (텍스트 필드는 유지하고 싶을 수 있으나
-                # 운영상 항상 JSON을 truth로 두는 편이 단순함)
-                event.scale = scale
-                event.attr_political = attr_political
-                event.attr_corporate = attr_corporate
-                event.attr_macro = attr_macro
-                event.attr_rationale = attr_rationale
-                event.affected_entities = affected_json
-                event.comparable_universe = comparable_json
-                event.announce_date = announce_date
-                event.slug = slug
-                updated += 1
+            fields = _event_fields(row)
+            event = existing.get(row["id"])
+            if event is None:
+                db.add(Event(id=row["id"], **fields))
+                inserted += 1
                 continue
 
-            event = Event(
-                id=row["id"],
-                name_ko=row["name_ko"],
-                name_en=row["name_en"],
-                event_date=date.fromisoformat(row["event_date"]),
-                category=row["category"],
-                sub_type=row.get("sub_type"),
-                description_ko=row.get("description_ko"),
-                description_en=row.get("description_en"),
-                energy_impact=row.get("energy_impact", False),
-                scale=scale,
-                attr_political=attr_political,
-                attr_corporate=attr_corporate,
-                attr_macro=attr_macro,
-                attr_rationale=attr_rationale,
-                affected_entities=affected_json,
-                comparable_universe=comparable_json,
-                announce_date=announce_date,
-                slug=slug,
-            )
-            db.add(event)
-            inserted += 1
+            changed = [k for k, v in fields.items() if getattr(event, k) != v]
+            for k in changed:
+                setattr(event, k, fields[k])
+            if changed:
+                updated += 1
+                logger.info("  %s 변경: %s", event.id, ", ".join(changed))
+            else:
+                unchanged += 1
+
+        db_only = sorted(set(existing) - {row["id"] for row in events_data})
+        if db_only:
+            logger.warning("events.json에 없고 DB에만 있는 사건 (삭제하지 않음): %s", db_only)
 
         db.commit()
-        logger.info("events 시딩 완료: %d건 신규 / %d건 갱신", inserted, updated)
+        logger.info("events 시딩 완료: %d건 신규 / %d건 갱신 / %d건 동일", inserted, updated, unchanged)
     except Exception as e:
         db.rollback()
         logger.error("events 시딩 실패: %s", e)
@@ -188,7 +224,7 @@ if __name__ == "__main__":
     logger.info("=" * 50)
     logger.info("데이터 시딩 시작")
     logger.info("=" * 50)
-    migrate_events_table()
+    migrate_tables()
     seed_events()
     seed_assets()
     logger.info("시딩 완료!")

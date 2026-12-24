@@ -21,8 +21,19 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from sqlalchemy import func
+
 from backend.db.database import SessionLocal
-from backend.models import Asset, Event, Return
+from backend.models import Asset, Event, Price, Return
+from backend.services.return_def import (
+    DEFINITION_NOTE,
+    LAG_NOTE,
+    LISTING_NOTE,
+    PERIOD_ORDER,
+    TIMEZONE_NOTE,
+    format_value,
+    is_lagged,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
@@ -30,10 +41,11 @@ logger = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = PROJECT_ROOT / "analysis" / "by_event"
 
-PERIOD_ORDER = ["D-30", "D-7", "D-1", "D+1", "D+7", "D+30", "D+180", "D+365"]
+# 표 머리글 — 사건일 열 강조
+PERIOD_HEADERS = ["**D0 사건일**" if p == "D0" else p for p in PERIOD_ORDER]
 
 CATEGORY_NAMES = {
-    "war": "전쟁/군사", "financial": "금융위기", "pandemic": "팬데믹/재난",
+    "war": "전쟁/군사", "financial": "금융위기", "pandemic": "팬데믹/재난/기타 위기",
     "policy": "정책/통화", "industry": "산업/기술",
     "corporate_scandal": "기업 스캔들", "owner_risk": "오너 리스크",
     "product_safety": "제품/안전", "labor": "노동/파업",
@@ -60,10 +72,11 @@ _(이런 사건이 다시 온다면: 무엇을 보고, 무엇을 하지 말아�
 """
 
 
-def fmt_pct(v):
-    if v is None:
+def fmt_cell(row):
+    """Return 행 → 단위별 표기(+1.23% / +112bp / +5.2pt). 휴장으로 날짜가 크게 어긋나면 †"""
+    if row is None:
         return "—"
-    return f"{v:+.2f}%"
+    return format_value(row.return_pct, row.unit) + ("†" if is_lagged(row) else "")
 
 
 def build_returns_table(returns_by_symbol, assets_map, affected, comparable, limit=15):
@@ -79,13 +92,13 @@ def build_returns_table(returns_by_symbol, assets_map, affected, comparable, lim
     if not ordered:
         return "_가격 데이터 미수집 — `fetch_all_prices.py` 실행 후 재생성_\n"
 
-    lines = ["| 자산 | 구분 | " + " | ".join(PERIOD_ORDER) + " |",
+    lines = ["| 자산 | 구분 | " + " | ".join(PERIOD_HEADERS) + " |",
              "|---|---|" + "---|" * len(PERIOD_ORDER)]
     for sym in ordered:
         asset = assets_map.get(sym)
         name = asset.name_ko if asset else sym
         role = "🎯직접" if sym in affected else ("⚖️비교" if sym in comparable else "")
-        row = [fmt_pct(returns_by_symbol[sym].get(p)) for p in PERIOD_ORDER]
+        row = [fmt_cell(returns_by_symbol[sym].get(p)) for p in PERIOD_ORDER]
         lines.append(f"| {name} | {role} | " + " | ".join(row) + " |")
     return "\n".join(lines) + "\n"
 
@@ -93,8 +106,9 @@ def build_returns_table(returns_by_symbol, assets_map, affected, comparable, lim
 def build_car_section(returns_by_symbol, affected, comparable):
     """CAR(직접영향 평균 − 비교군 평균) 테이블."""
     def avg(symbols, p):
-        vals = [returns_by_symbol[s][p] for s in symbols
+        rows = [returns_by_symbol[s][p] for s in symbols
                 if s in returns_by_symbol and p in returns_by_symbol[s]]
+        vals = [float(r.return_pct) for r in rows if r.unit == "pct"]  # bp·pt는 %와 평균낼 수 없음
         return sum(vals) / len(vals) if vals else None
 
     rows = []
@@ -107,12 +121,12 @@ def build_car_section(returns_by_symbol, affected, comparable):
 
     lines = ["| 시점 | 직접영향 평균 | 비교군 평균 | CAR |", "|---|---|---|---|"]
     for p, a, c, car in rows:
-        lines.append(f"| {p} | {fmt_pct(a)} | {fmt_pct(c)} | **{fmt_pct(car)}** |")
+        lines.append(f"| {p} | {format_value(a)} | {format_value(c)} | **{format_value(car)}** |")
     return "\n".join(lines) + "\n"
 
 
-def generate_note(event, returns_by_symbol, assets_map):
-    """단일 사건 노트 마크다운 (자동 수치 섹션)."""
+def generate_note(event, returns_by_symbol, assets_map, data_as_of):
+    """단일 사건 노트 마크다운 (자동 수치 섹션). data_as_of = DB의 최신 거래일"""
     cat = CATEGORY_NAMES.get(event.category, event.category)
     scale_label = "🌍 매크로" if (event.scale or "macro") == "macro" else "🏢 마이크로"
     affected = json.loads(event.affected_entities) if event.affected_entities else []
@@ -123,7 +137,8 @@ def generate_note(event, returns_by_symbol, assets_map):
         "",
         f"- **일자**: {event.event_date}"
         + (f" (📢 발표·공시일 {event.announce_date})"
-           if event.announce_date and event.announce_date != event.event_date else ""),
+           if event.announce_date and event.announce_date != event.event_date else "")
+        + (f" (수익률 기준일 = 충격 개시일 {event.anchor})" if event.anchor != event.event_date else ""),
         f"- **분류**: {scale_label} · {cat}" + (f" · {event.sub_type}" if event.sub_type else ""),
         f"- **웹**: https://event-and-money-production.up.railway.app/event/{event.slug or event.id}",
         "",
@@ -152,6 +167,11 @@ def generate_note(event, returns_by_symbol, assets_map):
         build_returns_table(returns_by_symbol, assets_map, affected, comparable),
     ]
 
+    has_listing = any(r.base_kind != "prev_close"
+                      for s in affected + comparable for r in returns_by_symbol.get(s, {}).values())
+    parts += [f"_{DEFINITION_NOTE}. {TIMEZONE_NOTE} {LAG_NOTE}._"
+              + (f"\n_{LISTING_NOTE}._" if has_listing else ""), ""]
+
     car = build_car_section(returns_by_symbol, affected, comparable)
     if car:
         parts += ["## 초과수익률 (CAR)", "", car,
@@ -160,7 +180,7 @@ def generate_note(event, returns_by_symbol, assets_map):
     parts += [
         "---",
         "_수치 섹션은 `python scripts/generate_event_notes.py`로 자동 생성 "
-        "(Source: Yahoo Finance, Adjusted Close). 아래는 저자 영역._",
+        f"(Source: Yahoo Finance, Adjusted Close · 데이터 기준일 {data_as_of}). 아래는 저자 영역._",
         "",
     ]
     return "\n".join(parts)
@@ -182,14 +202,16 @@ def main():
 
     assets_map = {a.symbol: a for a in db.query(Asset).all()}
 
+    data_as_of = db.query(func.max(Price.trade_date)).scalar()
+
     written, preserved = 0, 0
     for event in events:
         rows = db.query(Return).filter(Return.event_id == event.id).all()
         returns_by_symbol = {}
         for r in rows:
-            returns_by_symbol.setdefault(r.symbol, {})[r.period] = float(r.return_pct)
+            returns_by_symbol.setdefault(r.symbol, {})[r.period] = r
 
-        auto_part = generate_note(event, returns_by_symbol, assets_map)
+        auto_part = generate_note(event, returns_by_symbol, assets_map, data_as_of)
 
         fp = OUT_DIR / f"{event.id}_{event.slug or 'note'}.md"
         author_part = AUTHOR_TEMPLATE

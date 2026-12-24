@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_return_cell.html" as rc with context %}
 {% block title %}사건 비교 — Event & Money{% endblock %}
 {% block og_title %}{% if side_a and side_b %}{{ side_a.event.name_ko }} vs {{ side_b.event.name_ko }}{% else %}사건 비교{% endif %} — Event & Money{% endblock %}
 {% block og_description %}두 사건의 자산별 반응·어트리뷰션·가격 추이를 나란히 비교{% endblock %}
@@ -55,6 +56,9 @@
                     {{ category_names.get(side.event.category, side.event.category) }}
                 </span>
                 {{ side.event.event_date }}
+                {% if side.event.anchor != side.event.event_date %}
+                <span style="color:#888; font-size:12px;">| 충격 개시일 {{ side.event.anchor }} 기준</span>
+                {% endif %}
                 {% if side.event.announce_date and side.event.announce_date != side.event.event_date %}
                 <span style="color:#888; font-size:12px;">| 📢 {{ side.event.announce_date }}</span>
                 {% endif %}
@@ -109,20 +113,14 @@
 
         <div class="returns-mini">
             <table>
-                <thead><tr><th>시점</th><th>수익률</th></tr></thead>
+                <thead><tr><th>시점</th><th>변화</th></tr></thead>
                 <tbody>
                 {% for p in periods %}
                     {% set r = side.periods_data.get(p) %}
-                    {% set cls = ' class="pre-row"' if loop.index0 < pre_event_count else '' %}
-                    {% set sep = ' boundary-row' if loop.index == pre_event_count else '' %}
-                    <tr class="{{ 'pre-row' if loop.index0 < pre_event_count else '' }}{{ ' boundary-row' if loop.index == pre_event_count else '' }}">
-                        <td>{{ p }}</td>
+                    <tr class="{{ 'pre-row' if loop.index0 < pre_event_count else '' }}{{ 'event-day-row' if p == 'D0' else '' }}">
+                        <td>{{ 'D0 사건일' if p == 'D0' else p }}</td>
                         {% if r %}
-                            {% if r.return_pct > 0 %}
-                            <td class="positive">+{{ '%.2f'|format(r.return_pct) }}%</td>
-                            {% else %}
-                            <td class="negative">{{ '%.2f'|format(r.return_pct) }}%</td>
-                            {% endif %}
+                            <td class="{{ rc.value_class(r.return_pct) }}" title="{{ rc.cell_title(r) }}">{{ rc.cell_text(r) }}</td>
                         {% else %}
                             <td style="color:#ccc;">—</td>
                         {% endif %}
@@ -134,8 +132,9 @@
     </div>
     {% endfor %}
 </div>
+{{ rc.footnotes(side_a.has_listing_base or side_b.has_listing_base) }}
 
-<h2 style="margin-top:30px;">가격 추이 비교 <span style="font-weight:normal; font-size:12px; color:#999;">(각 사건의 D=0 가격 = 0%)</span></h2>
+<h2 style="margin-top:30px;">가격 추이 비교 <span style="font-weight:normal; font-size:12px; color:#999;">(각 사건의 기준가 = 0 · 사건 전일 종가, 상장 종목은 상장 첫날 종가)</span></h2>
 <div class="compare-chart-wrap">
     <canvas id="compareChart"></canvas>
     <div id="compareEmpty" style="display:none;"></div>
@@ -185,7 +184,11 @@
     .returns-mini table { width:100%; }
     .returns-mini td, .returns-mini th { padding:5px 8px; font-size:12px; }
     .returns-mini tr.pre-row td { background:#fafafa; }
-    .returns-mini tr.boundary-row td { border-top:2px solid #1a1a2e; }
+    /* 사건일(D0) 행: 위쪽 굵은 선이 사건 전/후 경계 */
+    .returns-mini tr.event-day-row td { border-top:2px solid #1a1a2e; }
+    .returns-mini tr.event-day-row td:first-child { color:#c0392b; font-weight:600; }
+    .neutral { color:#777; }
+    .lag-mark { color:#999; font-weight:normal; }
 
     .attr-bar { display:flex; height:24px; border-radius:4px; overflow:hidden; font-size:11px; color:#fff; font-weight:600; }
     .attr-seg { display:flex; align-items:center; justify-content:center; white-space:nowrap; }
@@ -237,9 +240,15 @@ async function loadCompareChart() {
         return;
     }
 
-    // 각 시리즈를 사건일 기준 D값으로 변환 (공통 X축)
+    // 단위 표기 (금리 bp, VIX pt, 그 외 %). 두 자산의 단위가 다르면 축에 함께 적는다
+    const UNIT_SUFFIX = { pct: "%", bp: "bp", pt: "pt" };
+    const units = [UNIT_SUFFIX[resA.unit], UNIT_SUFFIX[resB.unit]];
+    const axisUnit = units[0] === units[1] ? units[0] : `A ${units[0]} / B ${units[1]}`;
+    const tickUnit = units[0] === units[1] ? units[0] : "";
+
+    // 각 시리즈를 수익률 기준일(anchor) 기준 D값으로 변환 (공통 X축)
     function toD(serie) {
-        const eMs = new Date(serie.event_date).getTime();
+        const eMs = new Date(serie.anchor).getTime();
         return serie.dates.map((d, i) => ({
             d: Math.round((new Date(d).getTime() - eMs) / 86400000),
             v: serie.returns[i],
@@ -287,8 +296,8 @@ async function loadCompareChart() {
                     },
                 },
                 y: {
-                    title: { display: true, text: "사건일 대비 수익률 (%)" },
-                    ticks: { callback: v => `${v > 0 ? '+' : ''}${v}%` },
+                    title: { display: true, text: `기준가 대비 (${axisUnit})` },
+                    ticks: { callback: v => `${v > 0 ? '+' : ''}${v}${tickUnit}` },
                 },
             },
             plugins: {
@@ -303,6 +312,11 @@ async function loadCompareChart() {
                     },
                 },
                 legend: { position: "bottom", labels: { font: { size: 11 } } },
+                tooltip: {
+                    callbacks: {
+                        label: (item) => `${item.dataset.label}: ${item.parsed.y > 0 ? '+' : ''}${item.parsed.y.toFixed(2)}${units[item.datasetIndex]}`,
+                    },
+                },
             },
         },
     });
