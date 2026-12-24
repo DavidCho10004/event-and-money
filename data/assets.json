@@ -483,7 +483,7 @@
     "asset_class": "stock_kr",
     "yahoo_symbol": "003410.KS",
     "data_start": "2010-01-04",
-    "description": "쌍용C&E (시멘트 — 파업 직접 영향)"
+    "description": "쌍용C&E (시멘트 — 파업 직접 영향). 2024-03 상장폐지(공개매수·자진상폐) → Yahoo 데이터 없음, Naver 종가 폴백"
   },
   {
     "symbol": "005930.KS",
@@ -859,8 +859,8 @@
     "name_ko": "에코프로",
     "name_en": "Ecopro",
     "asset_class": "stock_kr",
-    "yahoo_symbol": "086520.KS",
+    "yahoo_symbol": "086520.KQ",
     "data_start": "2010-01-04",
-    "description": "에코프로그룹 지주사 (에코프로비엠·머티리얼즈 모회사)"
+    "description": "에코프로그룹 지주사 (코스닥 상장 — Yahoo 심볼 .KQ; 에코프로비엠·머티리얼즈 모회사)"
   }
 ]
