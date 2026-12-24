@@ -127,10 +127,13 @@ def m2_limit_up(events, matrix, assets):
 
     up, ctrl, diff, p, verdict = compare(rows, mean)
     ci = boot_diff_ci(up, ctrl, stat=mean)
-    sensitivity = []
+    sensitivity, alt = [], []
     for label, sample, stat in (("평균 대신 중앙값", rows, median), ("첫날 가격이 없는 사건도 포함", rows + late, mean)):
         a, b, d, q, v = compare(sample, stat)
+        alt.append(d)
         sensitivity.append(sens(label, f"{len(a)} 대 {len(b)}", f"차이 {d:+.1f}%p", q, v))
+    # 평균과 중앙값의 부호가 다르면 앞세운 평균 차이를 믿을 수 없으므로 한계 첫 줄과 접힌 칸 제목에 밝힌다
+    flipped = diff * alt[0] < 0
     headline = {SUPPORT: "따상 종목이 이후 한 달 더 부진했다", REJECT: "가설과 반대로 따상 종목이 이후 한 달 더 나았다",
                 UNCLEAR: "따상 여부로 이후 한 달이 갈린다고 말할 수 없다",
                 CASES: f"따상 사례가 {len(up)}건뿐이라 따상이 이후 성과를 가르는지 말할 수 없다"}[verdict]
@@ -150,12 +153,14 @@ def m2_limit_up(events, matrix, assets):
         headline_ko=headline,
         evidence_ko=(f"상장 첫날 종가부터 한 달 동안 시장보다 뒤처진 종목은 따상 {listed(up)}, 비따상 {listed(ctrl)}이다"
                      f"(시장 대비 평균 {mean(up):+.1f}%p 대 {mean(ctrl):+.1f}%p)."),
-        limits_ko=[SELECTION_LIMIT,
+        limits_ko=[(f"평균 차이는 {diff:+.1f}%p지만 중앙값으로 비교하면 {alt[0]:+.1f}%p로 부호가 뒤집힌다. "
+                    "어느 쪽이 더 나았는지 이 표본으로는 읽을 수 없다." if flipped else None),
+                   SELECTION_LIMIT,
                    "따상은 2023-06-26 가격제한 개편 전 제도에서만 성립한다. 그 뒤 상장한 종목은 어느 쪽에도 넣지 않았다.",
                    "'첫날 종가 이후'와 '공모가 대비'는 다른 질문이다. 공모주를 배정받은 사람의 수익은 첫날 열(공모가 대비)에 있다."],
-        sensitivity=sensitivity,
+        sensitivity=sensitivity, sens_note="중앙값이면 부호가 반대" if flipped else None,
         columns=[("event", "사건", "event"), ("group_text", "구분", "text"), ("first_day", "첫날(공모가 대비)", "pct"),
-                 ("stock_d30", "첫날 종가→D+30", "pct"), ("market", "비교 시장", "text"), ("d30", "시장 대비", "pp")],
+                 ("stock_d30", "첫날 종가→D+30", "pct"), ("d30", "시장 대비", "pp"), ("market", "비교 시장", "text")],
         rows=rows + late,
     )
 

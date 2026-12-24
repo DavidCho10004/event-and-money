@@ -152,8 +152,17 @@ def result(**fields):
     groups = {}
     for event_id, reason in fields["excluded"]:
         groups.setdefault(reason, []).append(event_id)
-    same = sum(s["verdict"] == fields["verdict"] for s in fields["sensitivity"])
+    same, total = sum(s["verdict"] == fields["verdict"] for s in fields["sensitivity"]), len(fields["sensitivity"])
+    if fields["verdict"] == CASES and same == total:
+        # '사례만'은 표본 수로 정해지므로 정의를 바꿔도 그대로인 것이 당연하다 — 결과가 튼튼하다는 말로 읽히지 않게 쓴다
+        sens_title = f"정의를 바꿔 본 결과 ({total}가지, 표본이 작아 모두 {CASES})"
+    elif same == total:
+        sens_title = f"정의를 바꿔도 같은 판정 ({total}가지 확인)"
+    else:
+        sens_title = f"정의를 바꾸면 {total}가지 중 {same}가지만 같은 판정"
+    if fields.get("sens_note"):
+        sens_title += f" — {fields['sens_note']}"
     limits = [x for x in fields["limits_ko"] if x]
     return {**fields, "conclusion_ko": f"{fields['headline_ko']}. {fields['evidence_ko']}", "limits_ko": limits, "p_text": fmt_p(fields["p"]),
             "rule_ko": rule_line(fields["verdict"], fields["p"], fields["groups"]), "excluded_groups": groups,
-            "sens_same": same, "extra": fields.get("extra", [])}
+            "sens_same": same, "sens_title": sens_title, "extra": fields.get("extra", [])}

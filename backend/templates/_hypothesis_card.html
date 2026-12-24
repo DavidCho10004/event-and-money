@@ -62,13 +62,13 @@
         {% for t in h.extra %}<p><b>{{ t.title }}</b></p>{{ data_table(t.columns, t.rows) }}{% endfor %}
     </details>
     <details>
-        <summary>{% if h.sens_same == h.sensitivity|length %}정의를 바꿔도 같은 판정 ({{ h.sens_same }}가지 확인){% else %}정의를 바꾸면 {{ h.sensitivity|length }}가지 중 {{ h.sens_same }}가지만 같은 판정{% endif %}</summary>
+        <summary>{{ h.sens_title }}</summary>
         <div class="hyp-scroll">
             <table>
                 <thead><tr><th>바꾼 정의</th><th>표본</th><th>결과</th><th>p값</th><th>판정</th></tr></thead>
                 <tbody>
                 {% for s in h.sensitivity %}
-                <tr><td class="ev">{{ s.label }}</td><td>{{ s.n_text }}</td><td class="wrap">{{ s.effect_text }}</td><td>{{ s.p_text }}</td><td>{{ s.verdict }}</td></tr>
+                <tr><td class="ev">{{ s.label }}</td><td class="nw">{{ s.n_text }}</td><td class="wrap">{{ s.effect_text }}</td><td>{{ s.p_text }}</td><td>{{ s.verdict }}</td></tr>
                 {% endfor %}
                 </tbody>
             </table>

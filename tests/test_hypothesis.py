@@ -152,6 +152,45 @@ def test_blog_checker_catches_wrong_numbers(tmp_path):
     assert main([str(page)]) == 1  # 검사할 표가 없으면 통과로 치지 않는다
 
 
+BLOG_SAMPLE = """# 제목
+
+> **정정 기록**
+> 옛 글은 2.2배라고 썼다.
+
+반대로 움직인 날은 156거래일 중 97일(62%)이다.
+
+크게 움직인 2일을 모두 뽑으면 이렇다.
+
+| 날짜 | 방향 |
+|---|---|
+| 2026-03-06 | 반대 |
+| 2026-04-17 | 반대 |
+"""
+BLOG_FACTS = {"texts": ["156거래일 중 97일(62%)", "크게 움직인 2일을"], "lists": [("모두 뽑으면", ["2026-03-06", "2026-04-17"])]}
+
+
+@pytest.mark.parametrize("before, after, expected", [
+    ("", "", None),                                       # 그대로면 통과. '정정 기록'의 2.2배는 묻지 않는다
+    ("97일", "99일", "156거래일 중 99일"),                  # 본문 통계가 계산과 다름
+    ("| 2026-04-17 | 반대 |\n", "", "목록이 다름"),        # '모두 뽑으면'인데 하루가 빠짐
+    ("이렇다.", "이렇다. 평균은 +1.7%다.", "+1.7%"),        # 근거를 등록하지 않은 숫자
+])
+def test_blog_body_facts(before, after, expected):
+    from scripts.check_blog_numbers import check_facts
+    _, errors = check_facts(BLOG_SAMPLE.replace(before, after) if before else BLOG_SAMPLE, BLOG_FACTS, {})
+    assert not errors if expected is None else any(expected in message for _, message in errors)
+
+
+def test_registered_blog_posts_have_fact_lists(results):
+    """001~003의 대조 목록이 현재 DB에서 오류 없이 만들어진다 (글과의 대조는 check_blog_numbers.py가 한다)"""
+    from backend.db.database import SessionLocal
+    from scripts.blog_facts import FACTS
+    with SessionLocal() as db:
+        for key, build in FACTS.items():
+            facts = build(results, db)
+            assert facts["texts"] and all(ids for _, ids in facts["lists"]), key
+
+
 # ── 현재 DB ─────────────────────────────────────────────────
 
 @pytest.fixture(scope="module")
@@ -172,6 +211,15 @@ def test_all_hypotheses_have_required_keys(results):
         assert all(k in h for k in REQUIRED), h["id"]
         assert h["verdict"] in (SUPPORT, REJECT, UNCLEAR, CASES)
         assert h["rows"] and h["sensitivity"] and h["conclusion_ko"] and h["limits_ko"]
+
+
+def test_m2_discloses_sign_flip(results):
+    """평균과 중앙값의 부호가 다르면 화면 한계와 접힌 칸 제목에 드러난다"""
+    from statistics import mean, median
+    m2 = results["by_id"]["m2"]
+    up, ctrl = ([r["d30"] for r in m2["rows"] if r["group_text"] == g] for g in ("따상", "비따상"))
+    flipped = (mean(up) - mean(ctrl)) * (median(up) - median(ctrl)) < 0
+    assert flipped == any("부호가 뒤집힌다" in line for line in m2["limits_ko"]) == ("부호가 반대" in m2["sens_title"])
 
 
 def test_small_groups_are_cases_only(results):

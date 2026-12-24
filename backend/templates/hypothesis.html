@@ -78,6 +78,9 @@
     .hyp-scroll table { width:auto; min-width:60%; }
     .hyp-scroll th, .hyp-scroll td { font-size:12px; padding:5px 10px; white-space:nowrap; }
     .hyp-scroll .ev { text-align:left; white-space:normal; min-width:170px; }
+    /* 상자보다 넓은 표에만 스크립트가 .more를 붙인다 */
+    .hyp-scroll.more::before { content:'표를 옆으로 밀면 나머지 열이 보입니다 →'; display:block; position:sticky; left:0;
+                               font-size:11px; color:#777; padding-bottom:2px; }
     .hyp-foot { font-size:12px; color:#777; line-height:1.7; }
 
     .vd { flex:none; display:inline-block; padding:2px 10px; border-radius:12px; font-size:12px; font-weight:600; white-space:nowrap; }
@@ -90,11 +93,23 @@
         .hyp-index { grid-template-columns:minmax(0, 1fr); }
         .hyp-stats { grid-template-columns:repeat(2, minmax(0, 1fr)); }
         .hyp-card { padding:14px 12px; }
-        .hyp-scroll th, .hyp-scroll td { padding:5px 6px; }
-        .hyp-scroll th { white-space:normal; word-break:keep-all; }
-        .hyp-scroll .wrap { white-space:normal; min-width:120px; }
-        .hyp-scroll .ev { min-width:112px; }
+        /* 좁은 화면: 띄어쓰기에서 줄을 바꿔 판정·핵심 열까지 한눈에 들어오게 한다 */
+        .hyp-scroll table { width:100%; }
+        .hyp-scroll th, .hyp-scroll td { padding:5px 4px; white-space:normal; word-break:keep-all; }
+        .hyp-scroll .wrap { min-width:88px; }
+        .hyp-scroll .nw { white-space:nowrap; }
+        .hyp-scroll .ev { min-width:88px; word-break:normal; }
         .hyp-card summary { padding:12px 0; }
     }
 </style>
+<script>
+    // 표가 상자보다 넓을 때만 '옆으로 밀면' 안내를 띄운다 (접힌 칸은 펼친 뒤에야 폭을 잴 수 있다)
+    function markWideTables() {
+        document.querySelectorAll('.hyp-card details[open] .hyp-scroll').forEach(function (box) {
+            box.classList.toggle('more', box.scrollWidth > box.clientWidth + 1);
+        });
+    }
+    document.querySelectorAll('.hyp-card details').forEach(function (d) { d.addEventListener('toggle', markWideTables); });
+    window.addEventListener('resize', markWideTables);
+</script>
 {% endblock %}
