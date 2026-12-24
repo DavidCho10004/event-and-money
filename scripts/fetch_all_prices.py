@@ -4,6 +4,7 @@
 엔진 (--engine):
   api  (기본) Yahoo Finance v8 chart JSON을 requests로 직접 호출. 외부 라이브러리 불필요.
        값은 Adjusted Close(배당·분할 소급 조정) — 프로젝트 기준.
+  (예외) 원/달러(USDKRW=X)는 항상 Naver 고시환율을 쓴다 — Yahoo 날짜가 하루가량 밀려 있음.
   yf   yfinance 라이브러리 사용 (설치돼 있을 때만). 결과는 api와 동일 기준.
 
 폴백: 6자리 한국 종목코드가 Yahoo에 없을 때(상장폐지 등)만 Naver 금융 차트 API 종가를 사용한다.
@@ -26,6 +27,7 @@ import re
 import argparse
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -52,6 +54,11 @@ RAW_DIR = ROOT / "data" / "raw"
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
 YAHOO_URL = "https://query2.finance.yahoo.com/v8/finance/chart/{symbol}"
 NAVER_URL = "https://fchart.stock.naver.com/sise.nhn?symbol={code}&timeframe=day&count={count}&requestType=0"
+NAVER_FX_URL = "https://api.stock.naver.com/marketindex/exchange/{code}/prices?page={page}&pageSize=60"
+# Yahoo 대신 Naver 고시환율을 쓰는 심볼. Yahoo USDKRW=X는 2011년 이후 날짜가 하루가량 밀려 있다
+# (근거: docs/data_validation_log.md 2026-12-24). 실패해도 Yahoo로 대체하지 않는다 — 날짜가 다른 값이 섞이기 때문.
+NAVER_FX = {"USDKRW=X": "FX_USDKRW"}
+NAVER_FX_WORKERS = 4  # 동시에 읽는 쪽 수
 NAVER_MAX_ROWS = 3000  # Naver 차트 API가 돌려주는 최대 일봉 수(실측)
 
 
@@ -142,6 +149,50 @@ def fetch_naver(code, fetch_start, fetch_end):
     return []
 
 
+def parse_naver_fx(items, now_kst):
+    """Naver 환율 JSON 한 쪽 → [(date, 고시환율, None)]. 아직 고시가 끝나지 않은 날은 뺀다.
+
+    2024-07부터 서울 외환시장이 새벽 2시까지 열리므로, 새벽 3시가 지나야 전날 값이 확정된 것으로 본다.
+    """
+    unfinished = (now_kst - timedelta(hours=3)).date()
+    rows = []
+    for item in items:
+        d = date.fromisoformat(item["localTradedAt"][:10])
+        if d < unfinished:
+            rows.append((d, float(item["closePrice"].replace(",", "")), None))
+    return rows
+
+
+def fetch_naver_fx(code, fetch_start, fetch_end):
+    """Naver 고시환율 이력 → [(date, 환율, None)]. 한 쪽이라도 실패하면 빈 리스트(중간이 빈 시계열 방지)"""
+    now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+
+    def one_page(page):
+        """한 쪽(60일) 수집. 끝을 지난 쪽은 빈 리스트, 실패는 None"""
+        for attempt in range(1, MAX_RETRIES + 1):
+            try:
+                resp = requests.get(NAVER_FX_URL.format(code=code, page=page), headers={"User-Agent": UA}, timeout=30)
+                resp.raise_for_status()
+                return parse_naver_fx(resp.json(), now_kst)
+            except (requests.RequestException, ValueError, KeyError) as e:
+                logger.warning("  Naver 환율 %d쪽 시도 %d/%d 실패: %s", page, attempt, MAX_RETRIES, e)
+                time.sleep(RETRY_DELAY * attempt)
+        return None
+
+    by_date, page = {}, 1
+    with ThreadPoolExecutor(max_workers=NAVER_FX_WORKERS) as pool:
+        while True:
+            pages = list(pool.map(one_page, range(page, page + NAVER_FX_WORKERS)))
+            if any(rows is None for rows in pages):
+                return []
+            found = [r for rows in pages for r in rows]
+            by_date.update({r[0]: r for r in found if fetch_start <= r[0] <= fetch_end})
+            if not found or min(r[0] for r in found) <= fetch_start:
+                break
+            page += NAVER_FX_WORKERS
+    return [by_date[d] for d in sorted(by_date)]
+
+
 def fetch_yfinance(yahoo_symbol, fetch_start, fetch_end):
     """yfinance 엔진 → [(date, adj_close, volume)]"""
     import yfinance as yf  # 선택 의존성
@@ -201,7 +252,10 @@ def save_prices_to_db(db, symbol, rows, replace=False):
 
 
 def fetch_asset(asset, fetch_start, fetch_end, engine):
-    """자산 하나 수집. (rows, source) 반환. source ∈ {'yahoo','yfinance','naver',None}"""
+    """자산 하나 수집. (rows, source) 반환. source ∈ {'yahoo','yfinance','naver','naver_fx',None}"""
+    if asset.symbol in NAVER_FX:
+        rows = fetch_naver_fx(NAVER_FX[asset.symbol], fetch_start, fetch_end)
+        return rows, ("naver_fx" if rows else None)
     fetcher = fetch_yfinance if engine == "yf" else fetch_yahoo_api
     rows = fetcher(asset.yahoo_symbol or asset.symbol, fetch_start, fetch_end)
     if rows:
