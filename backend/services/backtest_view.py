@@ -49,12 +49,13 @@ def _num(v):
         return None
 
 
-def _sweep_grid():
-    """inst_streak_sweep.csv → 연속일(행) × 보유일(열) 격자. 없으면 None.
+def _sweep_grid(name="inst_streak_sweep.csv"):
+    """스윕 CSV(name) → 연속일(행) × 보유일(열) 격자. 파일이 없으면 None.
 
+    name: inst_streak_sweep.csv (EW 랜덤 대조군) 또는 inst_streak_sweep_liq.csv (유동성 매칭 랜덤 — 별도 트랙 산출물, 없을 수 있음).
     각 셀: 평균초과%p(전략 평균 − 랜덤 평균), 승률%, N, shade(0~5, |초과| 상대 농도).
     """
-    comments, rows = _read("inst_streak_sweep.csv")
+    comments, rows = _read(name)
     if not rows:
         return None
     streaks = sorted({int(r["연속일"]) for r in rows})
@@ -77,6 +78,100 @@ def _sweep_grid():
         "min_excess": round(min(vals), 2), "max_excess": round(max(vals), 2),
         "win_min": round(min(_num(r["승률%"]) for r in rows), 1),
         "win_max": round(max(_num(r["승률%"]) for r in rows), 1),
+    }
+
+
+# 2026-12-24 벤치마크 교정 — 생존자 등급 규칙 (시장지수 기준 t)
+PRIOR_HEADLINE = {"E1", "H3"}   # 과거 '최강 발견'·'유일한 유의'로 헤드라인에 올랐던 전략
+NATURE = {   # 전략 → 성격 한 줄 (등급과 별개의 해석 메모)
+    "F2": "모멘텀 추격 금지 — 코스닥 6개월 상승 추격은 지수 대비 큰 손실",
+    "d": "수급 급증 직후 코스닥 1개월 반전 — 매집+미반응 종목",
+    "베이스": "수급 급증 직후 코스닥 1개월 반전 — 외인 강도 상위30 ∩ 지속형",
+    "C3_고변동": "수급 급증 직후 코스닥 1개월 반전 — 고변동군에서 가장 강함",
+    "C1_고PBR": "수급 급증 직후 코스닥 1개월 반전 — 고PBR군",
+    "C2_낙폭": "수급 급증 직후 코스닥 1개월 반전 — 낙폭군",
+    "C2_고점근처": "수급 급증 직후 코스닥 1개월 반전 — 고점근처군",
+    "F3": "퀄리티 프록시(ROE≈PBR/PER) 음수 — 진짜 재무 데이터로 미검증",
+    "H3": "개인 쏠림 회피 — 데이터 2026-07 정지, 사후검증(OOS) 필요",
+    "E1": "사건 월 개인 쏠림 — 랜덤 기준만 유의, 시장 대비 미입증",
+    "E2": "사건 월 외인 쏠림(대조군) 양수 — n=35~36, 수급 매수 신호 아님",
+    "F1": "저PBR — 수급 아님. 코스닥은 유동성컷 붕괴 기확인(신기루), 코스피는 유동성컷 미적용",
+}
+
+
+def _grade(r):
+    """교정 셀 하나의 등급(A강건/B유의/C미입증/신기루/주목)과 성격 문구를 돌려준다.
+
+    A 강건  : 시장 기준 |t|≥3.61(Bonferroni m=108) 음수 — 회피 신호
+    B 유의  : 2≤|t|<3.61 음수
+    C 미입증: 랜덤 기준만 유의(착시) — 과거 헤드라인(E1·H3)이던 것
+    신기루  : F1 코스닥 — 유동성컷 하나에 붕괴한 것이 기확인됨(양수여도 승격 불가)
+    주목    : 양수 유의지만 수급 신호가 아니거나 검증 미완(F1 코스피, E2 코스닥)
+    """
+    nature = NATURE.get(r["전략"], "")
+    if r["전략"] == "F1" and r["시장"] == "KOSDAQ":
+        return "신기루", nature
+    if r["sig_mkt"] and r["vs_mkt"] is not None and r["vs_mkt"] > 0:
+        return "주목", nature
+    if r["robust_mkt"] and r["vs_mkt"] is not None and r["vs_mkt"] < 0:
+        return "A 강건", nature
+    if r["sig_mkt"] and r["vs_mkt"] is not None and r["vs_mkt"] < 0:
+        return "B 유의", nature
+    if r["artifact"]:
+        return "C 미입증", nature
+    return "—", nature
+
+
+def _rebench():
+    """rebench_cells.csv / rebench_premium.csv(scripts/rebench_vs_market.py 산출) → 화면용 dict. 없으면 None.
+
+    premium  : (시장,보유)별 EW 랜덤 − 시장프록시 프리미엄
+    survivors: 시장지수 기준 |t|≥2 셀 (t 오름차순 — 가장 음수인 회피 신호가 먼저)
+    artifacts: 랜덤 기준 유의였으나 시장 기준 비유의로 떨어진 '착시' 셀
+    counts   : 셀 수·랜덤 유의·시장 유의·착시 수 / bonf: Bonferroni 임계 |t| (m=108)
+    """
+    cell_comments, cells = _read("rebench_cells.csv")
+    prem_comments, premium = _read("rebench_premium.csv")
+    if not cells or not premium:
+        return None
+
+    def flag(v):
+        return v == "True"
+
+    rows = []
+    for c in cells:
+        rows.append({
+            **c,
+            "전략명": STRAT_NAME.get(c["전략"], c["전략"]),
+            "n": int(c["n"]),
+            "vs_rand": _num(c["vs랜덤_평균%p"]), "t_rand": _num(c["vs랜덤_t"]),
+            "vs_mkt": _num(c["vs시장_평균%p"]), "t_mkt": _num(c["vs시장_t"]),
+            "sig_rand": flag(c["유의_랜덤"]), "sig_mkt": flag(c["유의_시장"]),
+            "robust_mkt": flag(c["강건_시장"]), "artifact": flag(c["착시"]),
+        })
+    for r in rows:
+        r["grade"], r["nature"] = _grade(r)
+    survivors = sorted((r for r in rows if r["sig_mkt"]), key=lambda r: r["t_mkt"])
+    artifacts = sorted((r for r in rows if r["artifact"]), key=lambda r: r["t_rand"])
+    # 생존자 표 = 시장 기준 유의 셀 + 과거 헤드라인이었다가 미입증(C)으로 강등된 셀(E1·H3 착시)
+    demoted = sorted((r for r in artifacts if r["전략"] in PRIOR_HEADLINE), key=lambda r: r["t_rand"])
+    graded = survivors + demoted
+    prem = [{**p, "excess": _num(p["랜덤-시장_평균%p"]), "t": _num(p["t"]),
+             "pos_ratio": _num(p["양수비율"])} for p in premium]
+    return {
+        "comments": cell_comments + prem_comments,
+        "premium": prem,
+        "survivors": survivors,
+        "graded": graded,
+        "artifacts": artifacts,
+        "counts": {
+            "cells": len(rows),
+            "sig_rand": sum(1 for r in rows if r["sig_rand"]),
+            "sig_mkt": len(survivors),
+            "artifact": len(artifacts),
+            "robust_mkt": sum(1 for r in rows if r["robust_mkt"]),
+        },
+        "bonf": 3.61,
     }
 
 
@@ -134,6 +229,8 @@ def get_backtest_view() -> dict:
         "cond_comments": cond_comments,
         "curve": curve,
         "curve_label": f"{mkt} · {STRAT_NAME[strat]} · {hold}개월 보유",
-        "sweep": _sweep_grid(),
+        "sweep": _sweep_grid("inst_streak_sweep.csv"),
+        "sweep_liq": _sweep_grid("inst_streak_sweep_liq.csv"),   # 유동성 매칭 랜덤 — 아직 없으면 None
+        "rebench": _rebench(),
         "is_empty": not summary,
     }

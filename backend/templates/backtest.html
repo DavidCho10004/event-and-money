@@ -1,16 +1,105 @@
 {% extends "base.html" %}
 {% block title %}백테스트 — Event & Money{% endblock %}
 {% block og_title %}수급 전략 10년 백테스트{% endblock %}
-{% block og_description %}90여 조합 검증 — 매수 신호 없음, 유일한 견고 신호는 개인 쏠림 회피{% endblock %}
+{% block og_description %}108셀 시장지수 기준 재집계(2026-12) — 매수 신호 없음, 랜덤 대비 착시 17셀 제거 후 생존한 회피 신호는 코스닥 모멘텀 추격 금지·수급 급증 직후 1개월 반전{% endblock %}
 
 {% block content %}
 <h1>수급 전략 백테스트 (2016~2026)</h1>
 
+{% set rb = data.rebench %}
 <div style="background:#1a1a2e; color:#fff; border-radius:10px; padding:14px 16px; margin:12px 0; font-size:14px; max-width:760px;">
-    <div><b>① 매수 신호 없음</b> <span style="color:#ccc; font-size:13px;">— 수급·팩터·빈도·사건·조건부 90여 조합 중 강건성(기간 분할·극단값 제거·비용) 전부 통과 0개</span></div>
-    <div style="margin-top:4px;"><b>② 견고한 회피 신호 1개</b> <span style="color:#ccc; font-size:13px;">— 개인 쏠림(H3): 코스피 1~3개월 유의한 저성과 (t=-2.4~-3.7)</span></div>
-    <div style="margin-top:4px;"><b>③ 서열 발견</b> <span style="color:#ccc; font-size:13px;">— 지속 매집 > 스파이크 매집 (전 조합 일관, 단 절대 우위는 없음)</span></div>
+    <div><b>① 매수 신호 없음</b> <span style="color:#ccc; font-size:13px;">— 시장지수 기준 전 매수전략(a/b/c) |t|&lt;1.4: 지수와 구별 불가. 기존 "랜덤보다 해롭다"는 벤치마크 착시였음</span></div>
+    <div style="margin-top:4px;"><b>② 벤치마크 교정 (2026-12-24)</b> <span style="color:#ccc; font-size:13px;">— 코스닥 EW 랜덤은 시장지수보다 보유 1/3/6개월에
+    {% if rb %}{% for pr in rb.premium if pr.시장 == 'KOSDAQ' %}{{ '%+.2f'|format(pr.excess) }}{{ '/' if not loop.last }}{% endfor %}%p{% else %}+0.94/+2.74/+4.22%p{% endif %} 높음(소형주 프리미엄)
+    → {{ rb.counts.cells if rb else 108 }}셀 중 착시 {{ rb.counts.artifact if rb else 17 }}개, E1 '최강 발견'은 시장 대비 미입증으로 강등</span></div>
+    <div style="margin-top:4px;"><b>③ 공정 기준 생존</b> <span style="color:#ccc; font-size:13px;">— F2 코스닥 6개월 모멘텀 추격 금지(강건) · 수급 급증 직후 코스닥 1개월 반전(베이스·d·고변동, 강건~유의) · H3 코스피 3개월 개인 쏠림(유의, 사후검증 필요)</span></div>
 </div>
+
+{% if rb %}
+<details open style="margin-top:12px;"><summary style="font-size:16px; font-weight:bold; cursor:pointer;">벤치마크 교정 (2026-12-24) — 전 셀 시장지수 기준 재집계</summary>
+<p style="font-size:12px; color:#555; max-width:760px;">
+<b>방법</b>: 월별 원장 5종(전략 a~d′·H1~H3·E1/E2·베이스/C1~C3·F1~F3)의 셀(시장×전략×보유, n≥10) {{ rb.counts.cells }}개를
+(수익률−랜덤평균)과 (수익률−시장프록시)로 각각 평균·t 집계. 유의 |t|≥2, 강건 |t|≥{{ rb.bonf }}(Bonferroni m={{ rb.counts.cells }}, 양측 5%).
+기존 랜덤 벤치마크는 전 종목 <b>균등가중(EW)</b> 추출이라 코스닥에서 초소형주 프리미엄만큼 체계적으로 높다 — 그 발자국이 "랜덤 대비 음수"로 찍혔다.
+</p>
+<p style="font-size:13px; color:#333; max-width:760px;">
+랜덤 기준 유의 셀 <b>{{ rb.counts.sig_rand }}</b> → 시장 기준 <b>{{ rb.counts.sig_mkt }}</b> (<b>착시 {{ rb.counts.artifact }}</b>), 강건 {{ rb.counts.robust_mkt }}.
+</p>
+<div style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start;">
+<div>
+<p style="font-size:12px; font-weight:bold; margin:4px 0;">EW 랜덤 − 시장지수 프리미엄 (월 중복 제거)</p>
+<table style="border-collapse:collapse; font-size:12px; white-space:nowrap;">
+<tr style="background:#f0f0f5;"><th style="padding:5px 8px;">시장</th><th style="padding:5px 8px;">보유</th><th style="padding:5px 8px;">랜덤−시장</th><th style="padding:5px 8px;">t</th><th style="padding:5px 8px;">양수비율</th><th style="padding:5px 8px;">n(월)</th></tr>
+{% for pr in rb.premium %}
+<tr style="border-bottom:1px solid #eee;">
+    <td style="padding:4px 8px;">{{ pr.시장 }}</td><td style="padding:4px 8px;">{{ pr.보유 }}m</td>
+    <td style="padding:4px 8px; font-weight:bold; color:{{ '#d32f2f' if pr.excess > 0 else '#1565c0' }};">{{ '%+.2f'|format(pr.excess) }}%p</td>
+    <td style="padding:4px 8px;">{{ '%.2f'|format(pr.t) }}</td>
+    <td style="padding:4px 8px;">{{ '%.0f'|format(pr.pos_ratio * 100) }}%</td>
+    <td style="padding:4px 8px;">{{ pr.n_월 }}</td>
+</tr>
+{% endfor %}
+</table>
+<p style="font-size:11px; color:#888; max-width:360px;">코스피는 ≈0, 코스닥은 보유가 길수록 커지며 유의 — 코스닥 셀의 "랜덤 대비" 숫자는 이만큼 아래로 당겨져 있었다.</p>
+</div>
+</div>
+
+<p style="font-size:12px; font-weight:bold; margin:10px 0 4px;">교정 생존자 (시장지수 기준 |t|≥2) + 강등 항목</p>
+<div style="overflow-x:auto;">
+<table style="border-collapse:collapse; font-size:12px; white-space:nowrap;">
+<tr style="background:#f0f0f5;">
+    <th style="padding:5px 8px;">등급</th><th style="padding:5px 8px;">발견</th><th style="padding:5px 8px;">vs시장</th>
+    <th style="padding:5px 8px;">t</th><th style="padding:5px 8px;">n</th><th style="padding:5px 8px; text-align:left;">성격</th>
+</tr>
+{% for r in rb.graded %}
+{% set gbg = {'A 강건':'#e6f4ea','B 유의':'#fff8e1','C 미입증':'#f5f5f5','신기루':'#fdecea','주목':'#e8f0fe'}[r.grade] %}
+<tr style="border-bottom:1px solid #eee; background:{{ gbg }};">
+    <td style="padding:4px 8px; font-weight:bold;">{{ r.grade }}</td>
+    <td style="padding:4px 8px;">{{ r.시장 }} · {{ r.전략명 }} · {{ r.보유 }}m</td>
+    <td style="padding:4px 8px; font-weight:bold; color:{{ '#d32f2f' if r.vs_mkt > 0 else '#1565c0' }};">{{ '%+.2f'|format(r.vs_mkt) }}%p</td>
+    <td style="padding:4px 8px;">{{ '%.2f'|format(r.t_mkt) }}</td>
+    <td style="padding:4px 8px;">{{ r.n }}</td>
+    <td style="padding:4px 8px; white-space:normal; min-width:260px; color:#555;">{{ r.nature }}{% if r.grade == 'C 미입증' %} (랜덤 대비 {{ '%+.2f'|format(r.vs_rand) }}%p, t={{ '%.2f'|format(r.t_rand) }}였음){% endif %}</td>
+</tr>
+{% endfor %}
+</table>
+</div>
+<p style="font-size:11px; color:#888; max-width:760px;">등급: A=|t|≥{{ rb.bonf }} 음수(회피) · B=2≤|t|&lt;{{ rb.bonf }} 음수 · C=랜덤 기준만 유의했던 과거 헤드라인(미입증) · 신기루=F1 코스닥(유동성컷 붕괴 기확인) · 주목=양수 유의지만 수급 신호 아님/검증 미완.</p>
+
+<details style="margin-top:8px;"><summary style="font-size:13px; cursor:pointer;">착시 {{ rb.counts.artifact }}셀 — 랜덤 기준 유의 → 시장 기준 비유의 (펼치기)</summary>
+<div style="overflow-x:auto;">
+<table style="border-collapse:collapse; font-size:12px; white-space:nowrap;">
+<tr style="background:#f0f0f5;">
+    <th style="padding:5px 8px;">셀</th><th style="padding:5px 8px;">vs랜덤</th><th style="padding:5px 8px;">t</th>
+    <th style="padding:5px 8px;">→ vs시장</th><th style="padding:5px 8px;">t</th><th style="padding:5px 8px;">n</th>
+</tr>
+{% for r in rb.artifacts %}
+<tr style="border-bottom:1px solid #eee;">
+    <td style="padding:4px 8px;">{{ r.시장 }} · {{ r.전략명 }} · {{ r.보유 }}m</td>
+    <td style="padding:4px 8px; color:#1565c0;">{{ '%+.2f'|format(r.vs_rand) }}%p</td>
+    <td style="padding:4px 8px;">{{ '%.2f'|format(r.t_rand) }}</td>
+    <td style="padding:4px 8px; font-weight:bold; color:{{ '#d32f2f' if r.vs_mkt > 0 else '#1565c0' }};">{{ '%+.2f'|format(r.vs_mkt) }}%p</td>
+    <td style="padding:4px 8px;">{{ '%.2f'|format(r.t_mkt) }}</td>
+    <td style="padding:4px 8px;">{{ r.n }}</td>
+</tr>
+{% endfor %}
+</table>
+</div>
+</details>
+
+<p style="font-size:12px; color:#c5221f; max-width:760px; margin-top:8px;">
+<b>한계·미해결</b>: ① 시총·유동성 매칭 랜덤은 미실행 — 시장지수(시총가중)와 EW 랜덤 사이의 "공정한" 대조군은 아직 없음(M1b).
+② 사후검증(OOS) 0 — 데이터는 2026-07-16에 정지, 그 이후 구간 백필 전까지 모든 생존자는 인샘플(M3).
+③ 다중비교 — {{ rb.counts.cells }}셀에서 우연만으로 |t|≥2가 약 5개 기대되므로 B 등급은 개별로 믿을 수 없고 묶음(코스닥 1개월 반전군)으로만 읽을 것.
+④ t는 월 관측을 독립으로 가정 — 3·6개월 보유는 중첩이라 실제 자유도는 더 작다.
+</p>
+<p style="font-size:12px; color:#555; max-width:760px;">
+원장·재현: <code>python3 scripts/rebench_vs_market.py</code> ·
+<a href="https://github.com/DavidCho10004/event-and-money/blob/master/data/processed/backtest/rebench_cells.csv">rebench_cells.csv</a> ·
+<a href="https://github.com/DavidCho10004/event-and-money/blob/master/data/processed/backtest/rebench_premium.csv">rebench_premium.csv</a>
+</p>
+</details>
+{% endif %}
 
 {% if data.is_empty %}
 <p style="color:#888;">백테스트 결과 파일이 없습니다.</p>
@@ -83,7 +172,7 @@
 </div>
 <p style="font-size:12px; color:#555; max-width:760px;">
 H3(개인 쏠림)은 <b>수익이 낮을수록 가설 지지</b> — 코스피 1개월 t=-2.39, 3개월 t=-3.66으로
-전체 검증에서 유일하게 통계적으로 유의. 상세 근거와 기각 이력:
+전체 검증에서 유일하게 통계적으로 유의. <b>2026-12 교정</b>: 시장지수 대비로는 3개월만 유의(-3.78%p, t=-2.78), 1개월은 비유의(t=-1.83). 상세 근거와 기각 이력:
 <a href="https://github.com/DavidCho10004/event-and-money/blob/master/docs/hypotheses.md">docs/hypotheses.md</a>
 </p>
 
@@ -117,7 +206,9 @@ H3(개인 쏠림)은 <b>수익이 낮을수록 가설 지지</b> — 코스피 1
 </div>
 <p style="font-size:12px; color:#555; max-width:760px;">
 E1도 <b>수익이 낮을수록 가설 지지</b> — 코스닥 6개월 -9.7%p(t=-3.16)는 상위 3 사건 제거 시 -13.4%p로
-오히려 심화, 특정 사건이 아닌 광범위한 패턴. <b>사건 국면의 개인 쏠림은 평상시보다 강한 회피 대상.</b>
+오히려 심화, 특정 사건이 아닌 광범위한 패턴으로 보였다. <b>2026-12 교정: 시장 대비 미입증</b> — 시장지수 기준으로는
+-2.56%p(t=-0.89, n=35)로 유의하지 않음. 위 -9.7%p의 대부분은 코스닥 EW 랜덤의 소형주 프리미엄(6개월 +4.22%p)이 만든 착시.
+"사건 국면의 개인 쏠림은 평상시보다 강한 회피 대상"은 <b>철회</b>(방향만 음수, 근거 부족).
 사건별 낱장:
 <a href="https://github.com/DavidCho10004/event-and-money/blob/master/data/processed/backtest/backtest_event_monthly.csv">backtest_event_monthly.csv</a>
 </p>
@@ -202,11 +293,47 @@ C3는 사전 예상(저변동 우위)과 반대(코스피 6개월 고변동 우�
 <b>기관이 더 오래 연속으로 산 종목일수록 악화</b>(길게 밀어올린 종목일수록 되돌림).
 기존 결론 "수급 정보는 다음날 이미 반영"과 일치. 연속일 역상관은 효과가 작고 장세 하나라 <b>전략화 금지</b> — "기관 추종의 함정" 설명 근거로만.
 </p>
+<p style="font-size:12px; color:#c5221f; max-width:760px;">⚠ <b>벤치마크 주의 (2026-12-24)</b>: 이 격자의 대조군도 전 종목 <b>EW 랜덤</b>이라 코스닥 소형주 프리미엄이 "랜덤 대비 음수"를 부풀렸을 수 있다(월별 원장에서 코스닥 EW 랜덤은 시장지수보다 1개월 +0.94%p). 다만 <b>비용 전 절대수익이 보유 1~10일 전 칸에서 ≈0</b>(비용전평균 -0.08~+0.16%, 20일 보유만 +0.80~+1.37%)인 것은 벤치마크와 무관한 사실 — "따라 사도 남는 게 없다"는 결론은 유지, "랜덤보다 해롭다"는 유동성 매칭 랜덤(아래 두 번째 격자)으로 재확인 전까지 보류.</p>
 <p style="font-size:12px; color:#c5221f; max-width:760px;">⚠ 한계: 일별 데이터 13개월·단일 장세 / D+1 <b>종가</b> 진입(시가 없음) / 상폐 생존편향(실제는 더 나쁠 가능성) / 종목당 평균 24회 중복 신호로 t 과장.
 3년 백필 후 <code>scripts/backtest_inst_streak_sweep.py --from</code>로 재실행. 원장:
 <a href="https://github.com/DavidCho10004/event-and-money/blob/master/data/processed/backtest/inst_streak_sweep.csv">inst_streak_sweep.csv</a> ·
 <a href="https://github.com/DavidCho10004/event-and-money/blob/master/data/processed/backtest/inst_streak_summary.csv">inst_streak_summary.csv</a>
 </p>
+
+{% if data.sweep_liq %}
+{% set sl = data.sweep_liq %}
+<p style="font-size:13px; font-weight:bold; margin:14px 0 4px;">유동성 매칭 랜덤 기준 — 같은 격자 (연속 {{ sl.streaks|min }}~{{ sl.streaks|max }}일 × 보유 {{ sl.holds|min }}~{{ sl.holds|max }}일, {{ sl.n_cells }}조합)</p>
+{% for c in sl.comments %}
+<p style="font-size:12px; color:#888; margin:2px 0;">{{ c }}</p>
+{% endfor %}
+<p style="font-size:13px; color:#333; max-width:760px;">
+대조군을 신호 종목과 <b>거래대금(유동성) 분위를 맞춘</b> 랜덤으로 교체한 격자.
+<b>{{ sl.n_cells }}칸 중 {{ sl.n_neg }}칸이 랜덤보다 나쁨</b> (평균초과 {{ sl.min_excess }} ~ {{ sl.max_excess }}%p, 승률 {{ sl.win_min }}~{{ sl.win_max }}%).
+</p>
+<div style="overflow-x:auto;">
+<table style="border-collapse:collapse; font-size:12px; white-space:nowrap;">
+<tr style="background:#f0f0f5;">
+    <th style="padding:5px 10px; text-align:left;">연속 \ 보유</th>
+    {% for hd in sl.holds %}<th style="padding:5px 10px;">{{ hd }}일</th>{% endfor %}
+</tr>
+{% for row in sl.grid %}
+<tr style="border-bottom:1px solid #eee;">
+    <td style="padding:5px 10px; font-weight:bold;">{{ row.streak }}일 연속</td>
+    {% for c in row.cells %}
+    {% set bg = ['#fff','#eaf2f8','#aed6f1','#5dade2','#2980b9','#1a5276'][c.shade] if c.neg else ['#fff','#fdecea','#fab1a0','#f1948a','#e74c3c','#a93226'][c.shade] %}
+    {% set fg = '#fff' if c.shade >= 3 else '#333' %}
+    <td style="padding:5px 10px; text-align:center; background:{{ bg }}; color:{{ fg }};"
+        title="N={{ c.N }} · 승률 {{ c['승률%'] }}% · 평균 {{ c['평균%'] }}% (비용전 {{ c['비용전평균%'] }}%) · 랜덤 {{ c['대조평균%'] }}% · t={{ c.t }}">
+        {% if c.excess is none %}—{% else %}<b>{{ '%+.2f'|format(c.excess) }}</b><br><span style="font-size:10px; opacity:.85;">승률 {{ c['승률%'] }}%</span>{% endif %}
+    </td>
+    {% endfor %}
+</tr>
+{% endfor %}
+</table>
+</div>
+<p style="font-size:11px; color:#888; margin-top:4px;">셀 = 전략 평균수익 − 유동성 매칭 랜덤 (%p). 원장:
+<a href="https://github.com/DavidCho10004/event-and-money/blob/master/data/processed/backtest/inst_streak_sweep_liq.csv">inst_streak_sweep_liq.csv</a></p>
+{% endif %}
 </details>
 
 {% endif %}
