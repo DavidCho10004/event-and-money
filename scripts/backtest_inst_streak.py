@@ -16,12 +16,25 @@
 - 대조군 : 같은 기간 임의(종목, 날짜) 같은 보유·비용, --ctrl-reps회 반복 평균
 - 생존편향: 데이터에 있는 종목만 (상폐 누락 → 상향 편향 가능) 명시
 
+유니버스 필터 (v2, 유동성 매칭 — 기본은 필터 없음):
+- v1 대조군은 전 종목 균등가중(EW) 무작위였는데, 같은 13개월에 코스닥 초소형주의
+  호가 바운스(틱 단위 반등)·복권주가 EW 랜덤 수익을 부풀려 "전략 − 랜덤" 격차가 과장될 수 있다.
+- --min-flow F : 종목의 로드 구간 내 일평균 (|외인_억|+|기관_억|+|개인_억|) ≥ F 인 종목만.
+                 일평균 총 순매수 1억 미만은 사실상 기관·외인이 거래하지 않는 구간이라
+                 "기관 추종" 신호 자체가 성립하지 않고 호가 바운스가 수익률을 지배한다.
+- --min-price P: 종가 중앙값 ≥ P 인 종목만. 1,000원 미만은 1틱(1원)이 0.1% 이상이라
+                 틱 반등만으로 비용(0.3%)을 넘기는 가짜 수익이 생기고, 실제 체결도 어렵다.
+- 신호 종목과 랜덤 대조군 풀 모두 **같은 필터된 유니버스**를 쓴다
+  (random_control의 pool은 load_series가 돌려준 by_code에서 만들므로 자동 적용).
+- 권장: --min-flow 1 --min-price 1000 --out-suffix _liq
+
 실행 (프로젝트 루트):
     python scripts/backtest_inst_streak.py
     python scripts/backtest_inst_streak.py --streak 3 --hold 5 --from 2023-09-01
+    python scripts/backtest_inst_streak.py --min-flow 1 --min-price 1000 --out-suffix _liq
 
-출력: data/processed/backtest/inst_streak_summary.csv, inst_streak_monthly.csv
-      (트레이드 원장은 --trades-out 경로에 저장, 기본 저장 안 함)
+출력: data/processed/backtest/inst_streak_summary{S}.csv, inst_streak_monthly{S}.csv
+      (S = --out-suffix, 기본 빈 문자열. 트레이드 원장은 --trades-out 경로에 저장, 기본 저장 안 함)
 의존성: 표준 라이브러리만.
 """
 import argparse
@@ -62,9 +75,21 @@ def load_market_map():
     return mp
 
 
-def load_series(date_from, date_to):
-    """종목별 [(date, close, inst)] 시계열 (날짜 정렬). 범위 밖 행은 제외."""
+def load_universe(date_from, date_to, min_flow=0.0, min_price=0.0):
+    """종목별 [(date, close, inst)] 시계열을 로드하고 유동성 필터를 적용.
+
+    반환: (by_code, n_before, n_after)
+      - by_code  : {코드: [(date, close, 기관_억), ...]} (날짜 정렬, 범위 밖 행 제외)
+      - n_before : 필터 전 종목 수 (종가가 유효한 행이 1개 이상인 종목)
+      - n_after  : 필터 후 종목 수 (= len(by_code))
+    필터:
+      - min_flow : 로드 구간 내 일평균 (|외인_억|+|기관_억|+|개인_억|) ≥ min_flow
+                   (값이 비어 있는 날은 0으로 보고 일수에는 포함)
+      - min_price: 로드 구간 내 종가 중앙값 ≥ min_price
+    둘 다 0이면 필터 없음 (v1 동작과 동일한 by_code).
+    """
     by_code = defaultdict(list)
+    flow_sum = defaultdict(float)   # 코드별 Σ(|외인|+|기관|+|개인|)
     for path in sorted(glob.glob(DETAIL_GLOB)):
         with open(path, encoding="utf-8-sig") as f:
             for r in csv.DictReader(f):
@@ -74,10 +99,41 @@ def load_series(date_from, date_to):
                 close = _num(r.get("종가"))
                 if close is None or close <= 0:
                     continue
-                by_code[str(r["코드"]).zfill(6)].append((d, close, _num(r.get("기관_억"))))
+                code = str(r["코드"]).zfill(6)
+                by_code[code].append((d, close, _num(r.get("기관_억"))))
+                flow_sum[code] += sum(abs(_num(r.get(k)) or 0.0)
+                                      for k in ("외인_억", "기관_억", "개인_억"))
+    n_before = len(by_code)
+    if min_flow > 0 or min_price > 0:
+        for code in list(by_code):
+            s = by_code[code]
+            avg_flow = flow_sum[code] / len(s)
+            med_price = statistics.median(c for _, c, _ in s)
+            if avg_flow < min_flow or med_price < min_price:
+                del by_code[code]
     for code in by_code:
         by_code[code].sort(key=lambda x: x[0])
-    return by_code
+    return by_code, n_before, len(by_code)
+
+
+def load_series(date_from, date_to, min_flow=0.0, min_price=0.0):
+    """종목별 [(date, close, inst)] 시계열 (날짜 정렬). 범위 밖 행은 제외.
+
+    기존 호출부 호환용 래퍼 — 필터 전/후 종목 수가 필요하면 load_universe()를 쓴다.
+    """
+    return load_universe(date_from, date_to, min_flow, min_price)[0]
+
+
+def universe_desc(min_flow, min_price, n_before, n_after):
+    """메타 주석·콘솔용 유니버스 설명 문자열. 필터 없으면 '전 종목 N' 형태."""
+    if min_flow <= 0 and min_price <= 0:
+        return f"전 종목 {n_after}개 (필터 없음)"
+    conds = []
+    if min_flow > 0:
+        conds.append(f"일평균 총순매수(|외인|+|기관|+|개인|) ≥ {min_flow:g}억")
+    if min_price > 0:
+        conds.append(f"종가 중앙값 ≥ {min_price:g}원")
+    return f"{' & '.join(conds)} → 종목 {n_before}개 중 {n_after}개 유지"
 
 
 def find_trades(series, streak, hold, cost):
@@ -154,13 +210,22 @@ def main():
     ap.add_argument("--ctrl-reps", type=int, default=20, help="랜덤 대조군 반복 횟수")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--trades-out", default=None, help="트레이드 원장 CSV 저장 경로(선택)")
+    ap.add_argument("--min-flow", type=float, default=0.0,
+                    help="유니버스 필터: 일평균 (|외인|+|기관|+|개인|)_억 ≥ F (0=없음)")
+    ap.add_argument("--min-price", type=float, default=0.0,
+                    help="유니버스 필터: 종가 중앙값 ≥ P 원 (0=없음)")
+    ap.add_argument("--out-suffix", default="",
+                    help="출력 파일명 접미사 (예: _liq → inst_streak_summary_liq.csv)")
     args = ap.parse_args()
 
     logger.info("데이터 로드 중 (범위 %s ~ %s)...", args.date_from or "처음", args.date_to or "끝")
-    by_code = load_series(args.date_from, args.date_to)
+    by_code, n_before, n_after = load_universe(args.date_from, args.date_to,
+                                               args.min_flow, args.min_price)
     market_of = load_market_map()
     all_dates = sorted({d for s in by_code.values() for d, _, _ in s})
     logger.info("종목 %d / 거래일 %s ~ %s (%d일)", len(by_code), all_dates[0], all_dates[-1], len(all_dates))
+    filter_desc = universe_desc(args.min_flow, args.min_price, n_before, n_after)
+    print(f"유니버스: {filter_desc}")
 
     # 신호 트레이드
     trades = []
@@ -202,12 +267,14 @@ def main():
             f"왕복비용 {args.cost*100:.2f}%, 기간 {all_dates[0]}~{all_dates[-1]}, "
             f"대조군 {args.ctrl_reps}회 평균 (승률 sd {ctrl_win_sd:.2f}, 평균 sd {ctrl_mean_sd:.3f}). "
             f"종가 기준(시가 없음)·상폐 생존편향·단일 장세 한계 있음")
-    with open(OUT_DIR / "inst_streak_summary.csv", "w", encoding="utf-8-sig", newline="") as f:
+    if args.min_flow > 0 or args.min_price > 0:
+        meta += f". 유니버스: {filter_desc}"
+    with open(OUT_DIR / f"inst_streak_summary{args.out_suffix}.csv", "w", encoding="utf-8-sig", newline="") as f:
         f.write(meta + "\n")
         w = csv.DictWriter(f, fieldnames=hdr, extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
-    with open(OUT_DIR / "inst_streak_monthly.csv", "w", encoding="utf-8-sig", newline="") as f:
+    with open(OUT_DIR / f"inst_streak_monthly{args.out_suffix}.csv", "w", encoding="utf-8-sig", newline="") as f:
         f.write(meta + "\n")
         w = csv.DictWriter(f, fieldnames=hdr[:7], extrasaction="ignore")
         w.writeheader()
@@ -231,7 +298,7 @@ def main():
     print(f"{'월':<10}{'N':>7}{'승률%':>8}{'평균%':>9}")
     for r in monthly:
         print(f"{r['구분']:<10}{r['트레이드수']:>7}{r.get('승률%',''):>8}{r.get('평균수익%',''):>9}")
-    logger.info("저장: %s", OUT_DIR / "inst_streak_summary.csv")
+    logger.info("저장: %s", OUT_DIR / f"inst_streak_summary{args.out_suffix}.csv")
 
 
 if __name__ == "__main__":

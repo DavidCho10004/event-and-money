@@ -7,11 +7,16 @@
 backtest_inst_streak.py의 로직을 그대로 재사용 (데이터는 1회만 로드).
 대조군은 hold별로만 달라지므로 hold당 1회(20반복 평균) 계산.
 
+유니버스 필터(v2): --min-flow / --min-price / --out-suffix 를 backtest_inst_streak.load_universe에
+그대로 넘긴다 (의미·근거는 그 파일 docstring 참조). 신호 종목과 랜덤 풀이 같은 유니버스를 쓴다.
+
 실행 (프로젝트 루트):
     python scripts/backtest_inst_streak_sweep.py
     python scripts/backtest_inst_streak_sweep.py --streaks 2,3,4,5 --holds 1,3,5,10,20
+    python scripts/backtest_inst_streak_sweep.py --min-flow 1 --min-price 1000 --out-suffix _liq
 
-출력: data/processed/backtest/inst_streak_sweep.csv
+출력: data/processed/backtest/inst_streak_sweep{S}.csv (S = --out-suffix, 기본 빈 문자열;
+      컬럼은 접미사와 무관하게 동일 — /backtest 화면 파서가 같은 형식을 읽는다)
 의존성: 표준 라이브러리만.
 """
 import argparse
@@ -23,7 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from backtest_inst_streak import (  # noqa: E402
-    OUT_DIR, find_trades, load_market_map, load_series, random_control,
+    OUT_DIR, find_trades, load_market_map, load_universe, random_control, universe_desc,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -39,15 +44,24 @@ def main():
     ap.add_argument("--to", dest="date_to", default=None)
     ap.add_argument("--ctrl-reps", type=int, default=20)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--min-flow", type=float, default=0.0,
+                    help="유니버스 필터: 일평균 (|외인|+|기관|+|개인|)_억 ≥ F (0=없음)")
+    ap.add_argument("--min-price", type=float, default=0.0,
+                    help="유니버스 필터: 종가 중앙값 ≥ P 원 (0=없음)")
+    ap.add_argument("--out-suffix", default="",
+                    help="출력 파일명 접미사 (예: _liq → inst_streak_sweep_liq.csv)")
     args = ap.parse_args()
     streaks = [int(x) for x in args.streaks.split(",")]
     holds = [int(x) for x in args.holds.split(",")]
 
     logger.info("데이터 로드 (1회)...")
-    by_code = load_series(args.date_from, args.date_to)
+    by_code, n_before, n_after = load_universe(args.date_from, args.date_to,
+                                               args.min_flow, args.min_price)
     market_of = load_market_map()
     all_dates = sorted({d for s in by_code.values() for d, _, _ in s})
     logger.info("종목 %d / %s ~ %s", len(by_code), all_dates[0], all_dates[-1])
+    filter_desc = universe_desc(args.min_flow, args.min_price, n_before, n_after)
+    print(f"유니버스: {filter_desc}")
 
     # 대조군: hold별 1회. 표본수는 streak=최소값 기준 트레이드수로 통일(보수적으로 큰 N)
     ctrl = {}
@@ -86,13 +100,16 @@ def main():
                         st, h, n, win, mean * 100, mean * 100 - cm)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    out = OUT_DIR / "inst_streak_sweep.csv"
+    out = OUT_DIR / f"inst_streak_sweep{args.out_suffix}.csv"
     hdr = ["연속일", "보유일", "N", "승률%", "평균%", "비용전평균%", "중앙값%", "t",
            "대조승률%", "대조평균%", "승률초과%p", "평균초과%p"]
+    meta = (f"# 기관 연속 순매수 스윕. D+1 종가 진입, 왕복비용 {args.cost*100:.2f}%, "
+            f"기간 {all_dates[0]}~{all_dates[-1]}, 대조군 {args.ctrl_reps}회 평균. "
+            f"종가 기준·상폐 생존편향·단일 장세 한계")
+    if args.min_flow > 0 or args.min_price > 0:
+        meta += f". 유니버스: {filter_desc}"
     with open(out, "w", encoding="utf-8-sig", newline="") as f:
-        f.write(f"# 기관 연속 순매수 스윕. D+1 종가 진입, 왕복비용 {args.cost*100:.2f}%, "
-                f"기간 {all_dates[0]}~{all_dates[-1]}, 대조군 {args.ctrl_reps}회 평균. "
-                f"종가 기준·상폐 생존편향·단일 장세 한계\n")
+        f.write(meta + "\n")
         w = csv.DictWriter(f, fieldnames=hdr, extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
