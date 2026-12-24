@@ -26,9 +26,9 @@ def _ret(matrix, event_id, symbol, period):
 
 
 def _load_matrix(db):
-    """(event_id, symbol, period) → return_pct 매트릭스 로드"""
+    """(event_id, symbol, period) → return_pct 매트릭스 로드 (% 단위만 — 금리 bp·VIX pt 제외)"""
     matrix = {}
-    for r in db.query(Return).all():
+    for r in db.query(Return).filter(Return.unit == "pct").all():
         matrix[(r.event_id, r.symbol, r.period)] = float(r.return_pct)
     return matrix
 

@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% import "_return_cell.html" as rc with context %}
 {% block title %}히트맵 — Event & Money{% endblock %}
 {% block og_title %}수익률 히트맵 ({{ period }}) — Event & Money{% endblock %}
 {% block og_description %}사건 × 자산 수익률 매트릭스 — 한눈에 보는 충격과 회복 패턴{% endblock %}
 {% block content %}
 <h1>수익률 히트맵 <span style="font-weight:normal; font-size:14px; color:#888;">({{ rows|length }}건 × {{ asset_list|length }}자산)</span></h1>
 <p style="color:#666; font-size:13px; margin-bottom:10px;">
-    빨강 = 상승, 파랑 = 하락. 진할수록 큰 변동. 셀 클릭 → 사건 상세.
+    빨강 = 상승, 파랑 = 하락, 흰색 = 변화 없음. 진할수록 큰 변동. 셀 클릭 → 사건 상세.
 </p>
 
 <form method="get" class="hm-form">
@@ -19,7 +20,7 @@
         <span class="hm-label">시점</span>
         {% for p in periods %}
         <a href="?{% if scale %}scale={{ scale }}&{% endif %}period={{ p }}&assets={{ assets_mode }}"
-           class="hm-chip {% if p == period %}active{% endif %}{% if p.startswith('D-') %} hm-chip-pre{% endif %}">{{ p }}</a>
+           class="hm-chip {% if p == period %}active{% endif %}{% if p.startswith('D-') %} hm-chip-pre{% endif %}">{{ 'D0 사건일' if p == 'D0' else p }}</a>
         {% endfor %}
     </div>
     <div class="hm-filter-group">
@@ -58,9 +59,9 @@
                 <td class="hm-cell {{ cell.cls }}">—</td>
                 {% else %}
                 <td class="hm-cell {{ cell.cls }}"
-                    title="{{ row.event.name_ko }} × {{ asset_list[loop.index0].name_ko }}: {{ '%+.2f'|format(cell.value) }}%"
+                    title="{{ row.event.name_ko }} × {{ asset_list[loop.index0].name_ko }}: {{ format_value(cell.value, cell.row.unit) }} · {{ rc.cell_title(cell.row) }}"
                     onclick="location.href='/event/{{ row.event.slug or row.event.id }}'">
-                    {{ '%+.1f'|format(cell.value) }}
+                    {{ rc.cell_text(cell.row, 0 if cell.row.unit == 'bp' else 1) }}
                 </td>
                 {% endif %}
             {% endfor %}
@@ -71,8 +72,10 @@
 </div>
 
 <p style="font-size:11px; color:#888; margin-top:8px;">
-    셀 숫자: 사건일 기준 {{ period }} 시점 수익률(%). 셀 클릭 시 해당 사건 상세 페이지로 이동.
+    셀 숫자: {{ period }} 시점의 기준가 대비 변화. 셀 클릭 시 해당 사건 상세 페이지로 이동.<br>
+    색 단계: %·pt는 ±2/5/10/20, 금리(bp)는 ±10/25/50/100.
 </p>
+{{ rc.footnotes(has_listing_base) }}
 {% endif %}
 
 <style>
@@ -119,6 +122,8 @@
     .hm-cell:hover { outline:2px solid #1a1a2e; outline-offset:-2px; position:relative; }
     .cell-na { background:#f0f0f0; color:#ccc; cursor:default; }
     .cell-na:hover { outline:none; }
+    .cell-zero { background:#fff; color:#777; }
+    .lag-mark { font-weight:normal; opacity:0.7; }
     /* 한국식: 상승=빨강, 하락=파랑 */
     .cell-pos-1 { background:#fdecea; color:#c0392b; }
     .cell-pos-2 { background:#fab1a0; color:#922b21; }
