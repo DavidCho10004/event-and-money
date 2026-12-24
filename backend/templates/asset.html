@@ -73,10 +73,11 @@
 
 <p class="note">
     {% if view.missing.before %}<b>빠진 사건 {{ view.missing.before|length }}건</b> — 가격 데이터가 {{ view.first_date or '없어' }}{% if view.first_date %}부터라{% endif %} 계산할 수 없다:
-    {% for e in view.missing.before %}{{ e.name_ko }}({{ e.event_date.year }}){% if not loop.last %}, {% endif %}{% endfor %}.<br>{% endif %}
-    {% if view.missing.after %}<b>아직 값이 없는 사건 {{ view.missing.after|length }}건</b> — 이 자산의 마지막 가격일({{ view.last_date }})이 {{ phrase }}보다 앞선다:
-    {% for e in view.missing.after %}{{ e.name_ko }}({{ e.event_date.year }}){% if not loop.last %}, {% endif %}{% endfor %}.<br>{% endif %}
-    {% if view.missing.gap %}<b>가격 공백 {{ view.missing.gap|length }}건</b>: {% for e in view.missing.gap %}{{ e.name_ko }}({{ e.event_date.year }}){% if not loop.last %}, {% endif %}{% endfor %}.<br>{% endif %}
+    {% for e in view.missing.before %}{{ dated_name(e) }}{% if not loop.last %}, {% endif %}{% endfor %}.<br>{% endif %}
+    {% if view.missing.after %}{% if view.stopped %}<b>가격이 끊겨 값이 없는 사건 {{ view.missing.after|length }}건</b> — 상장폐지 등으로 이 자산의 가격이 {{ view.last_date }}에 끝나 {{ phrase }} 값이 없다:
+    {% else %}<b>아직 값이 없는 사건 {{ view.missing.after|length }}건</b> — 이 자산의 마지막 가격일({{ view.last_date }})이 {{ phrase }}보다 앞선다:{% endif %}
+    {% for e in view.missing.after %}{{ dated_name(e) }}{% if not loop.last %}, {% endif %}{% endfor %}.<br>{% endif %}
+    {% if view.missing.gap %}<b>가격 공백 {{ view.missing.gap|length }}건</b>: {% for e in view.missing.gap %}{{ dated_name(e) }}{% if not loop.last %}, {% endif %}{% endfor %}.<br>{% endif %}
     {% if unit == 'pct' %}30일 최저 = 사건 뒤 30일 안 가장 낮은 종가(사건 전날 대비, 고점 대비 낙폭이 아님). 첫 회복 = 그 바닥 뒤 처음 사건 전날 종가 이상으로 마감하기까지의 날 수(미회복은 데이터 마지막 날까지). 30일째가 휴장이면 D+30은 그다음 거래일 값이라 30일 최저보다 낮을 수 있다.
     {% if a.asset_class == 'currency' %}환율에서 '최저'는 숫자가 가장 낮았던 때일 뿐 충격의 크기가 아니다. 원/달러·엔/달러는 숫자가 낮을수록 원화·엔화 강세다.{% endif %}
     {% else %}금리와 VIX는 오르는 쪽이 충격일 수도 있어 '최저·회복'을 표시하지 않는다.{% endif %}

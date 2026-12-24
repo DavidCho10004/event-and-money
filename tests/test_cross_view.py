@@ -80,19 +80,47 @@ def test_chance_rates_match_hand_calculation():
     assert cv.lean_rate(5) == pytest.approx(12 / 32)    # 0,1,4,5건
 
 
+def test_baseline_test_matches_hand_calculation():
+    """평소 비율 기준 검정: 확률 분포를 손으로 센 값과 대조"""
+    # 3건, 오를 확률 0.75 → 0~3건 확률 1/64, 9/64, 27/64, 27/64
+    assert cv.binom_test_p(0, 3, 0.75) == pytest.approx(1 / 64)
+    assert cv.binom_test_p(1, 3, 0.75) == pytest.approx(10 / 64)
+    assert cv.binom_test_p(3, 3, 0.75) == pytest.approx(1)
+    assert cv.chance_rate(3, 0.75) == pytest.approx(1 / 64)          # 0/3만 p<0.05
+    assert cv.lean_rate(4, 0.75) == pytest.approx((1 + 12 + 108 + 81) / 256)  # 0,1,3,4건
+    # 50%를 넣으면 부호검정과 같다
+    for n in range(1, 31):
+        for k in range(n + 1):
+            assert cv.binom_test_p(k, n, 0.5) == pytest.approx(cv.sign_test_p(k, n))
+
+
+def test_usual_rise_is_not_an_event_effect():
+    """평소 75% 오르는 자산이 20건 중 15건 올랐다면 50% 기준으로만 유의하고 평소 기준으로는 아니다"""
+    records = [("X", "war", 1)] * 15 + [("X", "war", -1)] * 5
+    row = cv.attach_baseline(cv.build_pattern_rows(records, {"X": ("시험", "pct")})[0], (0.75, 1000))
+    totals = cv.observe([row], "D+365")["totals"]
+    assert len(totals["hits"]) == 1 and totals["base_hits"] == []
+    assert row["total"]["p"] == pytest.approx(0.0414, abs=1e-4) and row["total"]["p_base"] == pytest.approx(1)
+
+
+def test_p_text_rounds_half_up():
+    assert cv.p_text(0.0625) == "p=0.063"  # 파이썬 기본 반올림이면 0.062
+    assert cv.p_text(1.0) == "p=1.000" and cv.p_text(0.0004) == "p<0.001"
+
+
 def test_pattern_rows_and_observations():
     records = [("X", "war", v) for v in (1, 2, 3, 4, 5, 6)] + [("X", "policy", -1), ("X", "policy", -2)]
     row = cv.build_pattern_rows(records, {"X": ("시험", "pct")})[0]
     assert row["cells"]["war"]["median"] == 3.5 and row["cells"]["industry"] is None
     assert (row["total"]["n"], row["total"]["up"]) == (8, 6)
-    row["baseline"] = (0.5, 100)
+    cv.attach_baseline(row, (0.5, 100))
     seen = cv.observe([row], "D+30")
     assert seen["types"]["tested"] == 1  # 2건뿐인 정책 칸은 세지 않는다
     assert [c["type"] for c in seen["types"]["hits"]] == ["war"]
     assert "전쟁 6건 중 6건에서 30일 뒤 종가가 사건 전날보다 높았다" in seen["lines"][0]["text"]
     assert "p=0.031" in seen["lines"][0]["text"]
     flat = cv.build_pattern_rows([("X", "war", v) for v in (1, -1, 2, -2)], {"X": ("시험", "pct")})[0]
-    flat["baseline"] = None
+    cv.attach_baseline(flat, None)
     assert cv.observe([flat], "D0")["lines"] == []
 
 
@@ -110,6 +138,10 @@ def test_josa():
     pairs = {"금": "금은", "KOSPI": "KOSPI는", "S&P 500": "S&P 500은", "원/달러": "원/달러는", "VIX (공포지수)": "VIX (공포지수)는"}
     for word, expected in pairs.items():
         assert cv.josa(word, "은", "는") == expected
+
+
+def test_josa_skips_parentheses():
+    assert cv.josa("BP 딥워터 호라이즌 원유 유출(2010-04-20)", "과", "와").endswith("유출(2010-04-20)과")
 
 
 def test_overlapping_pairs():
@@ -137,6 +169,27 @@ def test_pattern_table_matches_direct_count(db):
             a, b = rows[symbol]["cells"][t], view["by_type"][t]
             assert (a["n"], a["up"], a["median"]) == (b["n"], b["up"], b["median"])
         assert len(view["rows"]) + sum(map(len, view["missing"].values())) == view["macro_n"]
+
+
+@pytest.mark.parametrize("period", cv.VIEW_PERIODS)
+def test_missing_pattern_cells_are_explained(db, period):
+    """표에서 빠진 (자산, 사건) 칸은 모두 '데이터 시작 전' 또는 '그 시점이 아직 오지 않음'으로 설명돼야 한다"""
+    events = cv.macro_events(db)
+    pending = {e.id for e in cv.pending_events(events, period)}
+    for row in cv.pattern_table(db, period):
+        first = cv.price_ranges()[row["symbol"]][0]
+        explained = sum(e.anchor <= first or e.id in pending for e in events)
+        assert row["total"]["n"] == len(events) - explained, row["symbol"]
+    html = get("/insights?period=" + quote(period))[1]
+    assert ("아직 오지 않은 사건" in html) == bool(pending)
+
+
+def test_delisted_asset_is_not_called_pending(db):
+    """상장폐지 종목의 빈 사건은 '아직'이 아니라 '끊겨'로 적는다"""
+    for symbol in ("003410.KS", "000060.KS"):
+        html = get("/asset/" + quote(symbol))[1]
+        assert "가격이 끊겨 값이 없는 사건" in html and "아직 값이 없는 사건" not in html
+    assert "아직 값이 없는 사건" in get("/asset/%5EGSPC?period=D%2B365")[1]
 
 
 def test_rankings_are_sorted_and_linked(db):
@@ -205,6 +258,18 @@ def test_insights_renders(period):
     for text in ("한눈에 보는 패턴", "우연 기대치", "평소", "표본 부족", "공모가", "본편 데이터 기준일"):
         assert text in html
     assert "None" not in re.sub(r"<style>.*?</style>", "", html, flags=re.S)
+
+
+@pytest.mark.parametrize("period", cv.VIEW_PERIODS)
+def test_significant_totals_show_usual_rate(db, period):
+    """'전체' 열에서 유의하다고 적은 자산에는 평소 상승 비율과 평소 기준 p가 항상 함께 나온다"""
+    totals = cv.observe(cv.pattern_table(db, period), period)["totals"]
+    html = get("/insights?period=" + quote(period))[1]
+    assert "오를 확률이 50%일 때" in html and "평소 상승 비율을 기준으로 검정하면" in html
+    for c in totals["flagged"]:
+        line = f"{c['n']}건 중 {c['up']}건 상승({c['up'] / c['n'] * 100:.0f}%), 평소 {c['base_rate'] * 100:.0f}%"
+        assert line in html and f"평소 기준 {cv.p_text(c['p_base'])}".replace("<", "&lt;") in html
+    assert ("평소와 통계로 구별되지 않는다" in html) == (not totals["base_hits"])
 
 
 def test_every_asset_page_renders(db):

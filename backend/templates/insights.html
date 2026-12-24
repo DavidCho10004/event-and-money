@@ -20,7 +20,7 @@
 {% macro pattern_cell(c) %}
 {% if not c %}<td class="na">미확보</td>
 {% else %}<td class="{% if c.small %}small-n{% elif c.lean %}lean-{{ c.lean }}{% endif %}"
-    title="{{ c.type_name }} × {{ c.asset }}: 중앙값 {{ format_value(c.median, c.unit) }}, 최소 {{ format_value(c.min, c.unit) }}, 최대 {{ format_value(c.max, c.unit) }}, 부호검정 p={{ '%.3f'|format(c.p) }}">
+    title="{{ c.type_name }} × {{ c.asset }}: 중앙값 {{ format_value(c.median, c.unit) }}, 최소 {{ format_value(c.min, c.unit) }}, 최대 {{ format_value(c.max, c.unit) }}, 부호검정 {{ p_text(c.p) }}{% if c.p_base is not none %}, 평소 비율 기준 {{ p_text(c.p_base) }}{% endif %}">
     <b class="{{ rc.value_class(c.median|round(0 if c.unit == 'bp' else 1)) }}">{{ format_value(c.median, c.unit, 0 if c.unit == 'bp' else 1) }}</b>
     <span>상승 {{ c.up }}/{{ c.n }}건</span>{% if c.small %}<span>표본 부족</span>{% endif %}
 </td>{% endif %}
@@ -47,7 +47,9 @@
 </div>
 <p class="note">
     <span class="key lean-up"></span>4건 이상이고 75% 이상이 상승 <span class="key lean-down"></span>75% 이상이 하락 ·
-    흐린 칸은 표본 {{ min_n }}건 미만 · 칸의 건수가 사건 수보다 적으면 그 자산의 가격 데이터가 사건보다 늦게 시작됐기 때문이다.<br>
+    흐린 칸은 표본 {{ min_n }}건 미만<br>
+    칸의 건수가 사건 수보다 적은 것은 그 자산의 가격 데이터가 사건보다 늦게 시작됐{% if pending %}거나, 그 시점({{ phrase }})이 아직 오지 않았기 때문이다.
+    아직 오지 않은 사건: {% for e in pending %}{{ e.name_ko }}, 기준일 {{ e.anchor }}{% if not loop.last %} / {% endif %}{% endfor %}.{% else %}기 때문이다.{% endif %}<br>
     평소 = 사건과 무관하게 모든 거래일을 '사건일'로 놓고 같은 방식으로 잰 상승 비율. 기간이 길수록 주식은 원래 오른 날이 많으므로 이 값과 견줘 읽어야 한다.
     {% if period == "D0" %}<br>{{ timezone_note }}{% endif %}
 </p>
@@ -56,19 +58,23 @@
 <h2>표에서 읽을 수 있는 것, 없는 것</h2>
 <div class="box">
     <p><b>유형별 칸 {{ types.tested }}개 중 75% 이상 쏠린 칸은 {{ types.leaning|length }}개다.</b>
-        방향이 동전 던지기였어도 평균 {{ '%.0f'|format(types.lean_expected) }}개는 이만큼 쏠린다. 한 칸에 사건이 {{ types.n_range[0] }}~{{ types.n_range[1] }}건뿐이라서다.</p>
-    <p><b>그중 부호검정 p&lt;0.05인 칸은 {{ types.hits|length }}개, 우연 기대치는 {{ '%.1f'|format(types.expected) }}개다.</b>
-        {% if types.hits|length == 0 %}유형별 쏠림은 '과거에 이랬다'는 기록이지, 다음에도 그렇다는 근거는 이 표에 없다.
-        {% else %}칸이 많으면 우연히 쏠린 칸이 섞이므로 기대치와 견줘 읽어야 한다.{% endif %}</p>
-    <p><b>유형을 합친 '전체' 열 {{ totals.tested }}개 중에서는 {{ totals.hits|length }}개가 p&lt;0.05다</b>(우연 기대치 {{ '%.1f'|format(totals.expected) }}개).
-        {% for c in totals.hits %}{{ c.asset }} {{ c.n }}건 중 {{ c.up }}건 상승(p={{ '%.3f'|format(c.p) }}){% if not loop.last %}, {% endif %}{% endfor %}{% if totals.hits %}.{% endif %}
-        {% if totals.hits|length > 1 %}같은 사건에서 함께 움직이는 자산들이라 서로 독립된 증거는 아니다.{% endif %}</p>
+        오를 확률이 50%였어도 평균 {{ '%.0f'|format(types.lean_expected) }}개, 자산마다 평소 상승 비율대로였어도 평균 {{ '%.0f'|format(types.lean_base_expected) }}개는 이만큼 쏠린다. 한 칸에 사건이 {{ types.n_range[0] }}~{{ types.n_range[1] }}건뿐이라서다.</p>
+    <p><b>유형별 칸 중 부호검정 p&lt;0.05인 칸은 {{ types.hits|length }}개, 우연 기대치는 {{ '%.1f'|format(types.expected) }}개다</b>(오를 확률이 50%일 때).
+        평소 상승 비율을 기준으로 검정하면 {{ types.base_hits|length }}개, 우연 기대치는 {{ '%.1f'|format(types.base_expected) }}개다.
+        칸이 많으면 우연히 걸리는 칸이 섞이고, 같은 사건에서 함께 움직이는 자산들이라 서로 독립된 증거도 아니다.</p>
+    <p><b>유형을 합친 '전체' 열 {{ totals.tested }}개 중 부호검정 p&lt;0.05는 {{ totals.hits|length }}개, 우연 기대치는 {{ '%.1f'|format(totals.expected) }}개다</b>(오를 확률이 50%일 때).
+        <b>평소 상승 비율을 기준으로 검정하면 {{ totals.base_hits|length }}개, 우연 기대치는 {{ '%.1f'|format(totals.base_expected) }}개다.</b></p>
+    {% if totals.flagged %}<ul>{% for c in totals.flagged %}
+        <li><b>{{ c.asset }}</b>: {{ c.n }}건 중 {{ c.up }}건 상승({{ '%.0f'|format(c.up / c.n * 100) }}%){% if c.base_rate is not none %}, 평소 {{ '%.0f'|format(c.base_rate * 100) }}% <span>50% 기준 {{ p_text(c.p) }} · 평소 기준 {{ p_text(c.p_base) }}</span>{% else %} <span>50% 기준 {{ p_text(c.p) }}</span>{% endif %}</li>{% endfor %}
+    </ul>{% endif %}
+    <p>{% if totals.base_hits %}평소 기준 p&lt;0.05는 평소와 달랐다는 기록이지, 사건이 원인이라거나 다음에도 그렇다는 뜻은 아니다.
+        {% else %}{{ phrase }} 오른 비율은 {{ totals.tested }}개 자산 모두 평소와 통계로 구별되지 않는다.{% if totals.hits %} 50% 기준으로만 p&lt;0.05인 자산은 원래 자주 오르던 자산일 수 있어, 사건 효과로 읽을 수 없다.{% endif %}{% endif %}</p>
 </div>
 {% if seen.lines %}
 <p class="note" style="margin-top:12px;">유형별 칸 중 가장 쏠린 순서로 {{ seen.lines|length }}개. 위에서 본 대로 우연히 쏠린 것이 섞여 있다.</p>
 <ul class="lines">
     {% for l in seen.lines %}
-    <li><b>{{ l.cell.asset }}</b> — {{ l.text }}{% if l.baseline %} <span>평소 상승 비율 {{ '%.0f'|format(l.baseline[0] * 100) }}%</span>{% endif %}</li>
+    <li><b>{{ l.cell.asset }}</b> — {{ l.text }}{% if l.cell.base_rate is not none %} <span>평소 상승 비율 {{ '%.0f'|format(l.cell.base_rate * 100) }}%</span>{% endif %}</li>
     {% endfor %}
 </ul>
 {% else %}
@@ -100,7 +106,7 @@
     </section>
 </div>
 {% if overlaps %}
-<p class="note">겹침 주의: {% for a, b, d in overlaps %}{{ a.name_ko }}({{ a.event_date }})와 {{ b.name_ko }}({{ b.event_date }})는 {{ d }}일 차이{% if not loop.last %}, {% endif %}{% endfor %}라 사실상 같은 시장 구간이 두 번 세어진다.</p>
+<p class="note">겹침 주의: {% for a, b, d in overlaps %}{{ josa("%s(%s)"|format(a.name_ko, a.event_date), "과", "와") }} {{ josa("%s(%s)"|format(b.name_ko, b.event_date), "은", "는") }} {{ d }}일 차이{% if not loop.last %}, {% endif %}{% endfor %}라 사실상 같은 시장 구간이 두 번 세어진다.</p>
 {% endif %}
 
 <h2>공모주 {{ ipo.rows|length }}건 <small>한국 기업 사건 중 상장</small></h2>
@@ -124,7 +130,7 @@
     </tfoot>
 </table>
 <p class="note">화제가 된 상장을 골라 담은 {{ ipo.rows|length }}건이라 공모주 전체를 대표하지 않는다. 공모가로 배정받은 사람과 첫날 종가에 산 사람의 결과가 다르다는 점을 보려는 표다.<br>
-    † = 휴장이나 가격 공백으로 날짜가 어긋난 값(상장 종목은 하루만 어긋나도 표시).{% for name, day in ipo.late %} {{ name }}은 상장일 가격이 없어 {{ day }} 종가를 첫날 종가로 썼다.{% endfor %}</p>
+    † = 휴장이나 가격 공백으로 날짜가 어긋난 값(상장 종목은 하루만 어긋나도 표시).{% for name, day in ipo.late %} {{ josa(name, "은", "는") }} 상장일 가격이 없어 {{ day }} 종가를 첫날 종가로 썼다.{% endfor %}</p>
 
 <h2>읽는 법</h2>
 {{ rc.footnotes(true) }}
@@ -153,7 +159,8 @@
     .key { display: inline-block; width: 12px; height: 12px; border: 1px solid #ccc; vertical-align: -2px; margin: 0 4px 0 0; }
     .key + .key, .key.lean-down { margin-left: 8px; }
     .box { background: #fff; border: 1px solid #ddd; border-left: 4px solid #1a1a2e; border-radius: 6px; padding: 10px 14px; font-size: 13px; line-height: 1.7; }
-    .box p + p { margin-top: 6px; }
+    .box p + p, .box ul + p { margin-top: 6px; }
+    .box ul { margin: 2px 0 0 18px; } .box li span { color: #777; font-size: 12px; }
     .lines { margin: 4px 0 0 18px; font-size: 13px; line-height: 1.8; }
     .lines span { color: #777; font-size: 12px; white-space: nowrap; }
     .ranks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

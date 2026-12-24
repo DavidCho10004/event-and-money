@@ -11,11 +11,14 @@
   쏠림        N ≥ 4이고 같은 방향이 75% 이상.
   부호검정    귀무가설 '오를 확률 50%'. 변화가 정확히 0인 건은 방향이 없으므로 검정에서만 뺀다.
   평소 비율   사건과 무관하게 모든 거래일을 '사건일'로 놓고 같은 방식으로 잰 상승 비율.
+  평소 기준   귀무가설 '오를 확률 = 그 자산의 평소 비율'인 이항검정. 기간이 길면 자산은 원래 오른 날이 많아
+              50% 기준으로는 평소와 똑같은 결과도 유의하게 나온다(예: 금 365일 뒤). 그래서 둘을 함께 보인다.
 """
 import json
 import math
 from bisect import bisect_left
 from datetime import timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 
 from sqlalchemy import func
@@ -45,6 +48,7 @@ MIN_N = 4          # 이보다 적으면 '표본 부족'
 LEAN_SHARE = 0.75  # 같은 방향 비율이 이 이상이면 '쏠림'
 ALPHA = 0.05
 RANK_SIZE = 5
+STOPPED_DAYS = 30  # 마지막 가격일이 데이터 기준일보다 이만큼 넘게 이르면 상장폐지 등으로 끊긴 것으로 본다
 
 # 히트맵 색 경계 — 시점이 길수록, 단위에 따라 '큰 변동'의 크기가 다르다
 HEAT_THRESHOLDS = {
@@ -65,6 +69,18 @@ def josa(word, with_final, without_final):
     else:
         has_final = last.upper() in "013678LMNR"  # 영·일·삼·육·칠·팔 / 엘·엠·엔·알
     return word + (with_final if has_final else without_final)
+
+
+def dated_name(event):
+    """사건명(연도). 이름에 이미 연도가 있으면 되풀이하지 않는다"""
+    year = str(event.event_date.year)
+    return event.name_ko if year in event.name_ko else f"{event.name_ko}({year})"
+
+
+def p_text(p):
+    """p값 표기: 'p=0.063'. 0.0625가 0.062로 작게 보이지 않도록 일반 반올림(5는 올림)을 쓴다"""
+    rounded = Decimal(repr(p)).quantize(Decimal("0.001"), ROUND_HALF_UP)
+    return f"p={rounded}" if rounded else "p<0.001"
 
 
 @lru_cache(maxsize=1)
@@ -116,27 +132,46 @@ def cell_stats(values, unit="pct"):
             "small": small, "lean": lean}
 
 
-def chance_rate(n, alpha=ALPHA):
-    """방향이 동전 던지기일 때 n건에서 부호검정 p < alpha가 나올 확률.
+def _binom_pmf(n, rate):
+    """오를 확률이 rate일 때 n건 중 0~n건이 오를 확률 목록"""
+    return [math.comb(n, k) * rate ** k * (1 - rate) ** (n - k) for k in range(n + 1)]
 
-    표본이 작으면 0.05보다 훨씬 작다. 예) 5건은 전부 같은 방향이어도 p=0.0625라 0이다.
+
+def binom_test_p(up, n, rate):
+    """양측 정확 이항검정 p. 귀무가설: 오를 확률 = rate. 관측만큼 또는 그보다 드문 결과의 확률 합"""
+    pmf = _binom_pmf(n, rate)
+    return min(1.0, sum(q for q in pmf if q <= pmf[up] * (1 + 1e-9)))
+
+
+def chance_rate(n, rate=0.5, alpha=ALPHA):
+    """오를 확률이 실제로 rate일 때, rate를 귀무가설로 둔 검정에서 우연히 p < alpha가 나올 확률.
+
+    표본이 작으면 0.05보다 훨씬 작다. 예) 5건은 전부 같은 방향이어도 50% 기준 p=0.0625라 0이다.
     """
-    return sum(math.comb(n, k) for k in range(n + 1) if sign_test_p(k, n) < alpha) / 2 ** n if n else 0.0
+    return sum(q for k, q in enumerate(_binom_pmf(n, rate)) if binom_test_p(k, n, rate) < alpha)
 
 
-def lean_rate(n):
-    """방향이 동전 던지기일 때 n건 중 75% 이상이 같은 방향일 확률. 4건이면 62.5%나 된다"""
-    return sum(math.comb(n, k) for k in range(n + 1) if max(k, n - k) / n >= LEAN_SHARE) / 2 ** n if n else 0.0
+def lean_rate(n, rate=0.5):
+    """오를 확률이 rate일 때 n건 중 75% 이상이 같은 방향일 확률. 50%·4건이면 62.5%나 된다"""
+    return sum(q for k, q in enumerate(_binom_pmf(n, rate)) if max(k, n - k) / n >= LEAN_SHARE) if n else 0.0
 
 
 def significance(cells):
-    """칸들의 쏠림·p<0.05 개수와 각각의 우연 기대치. 표본 부족 칸은 뺀다"""
+    """칸들의 쏠림·p<0.05 개수와 각각의 우연 기대치. 표본 부족 칸은 뺀다.
+
+    base_로 시작하는 값은 50% 대신 각 자산의 평소 상승 비율을 기준으로 잰 것이다(attach_baseline이 붙인 값 사용).
+    """
     tested = [c for c in cells if c and not c["small"]]
+    based = [c for c in tested if c.get("base_rate") is not None]
+    hits = [c for c in tested if c["p"] is not None and c["p"] < ALPHA]
+    base_hits = [c for c in based if c["p_base"] < ALPHA]
     return {"tested": len(tested), "n_range": (min(c["n"] for c in tested), max(c["n"] for c in tested)) if tested else None,
-            "hits": [c for c in tested if c["p"] is not None and c["p"] < ALPHA],
+            "hits": hits, "base_hits": base_hits, "flagged": [c for c in tested if c in hits or c in base_hits],
             "expected": sum(chance_rate(c["moved"]) for c in tested),
+            "base_expected": sum(chance_rate(c["n"], c["base_rate"]) for c in based),
             "leaning": sorted((c for c in tested if c["lean"]), key=lambda c: (c["p"], -c["n"])),
-            "lean_expected": sum(lean_rate(c["n"]) for c in tested)}
+            "lean_expected": sum(lean_rate(c["n"]) for c in tested),
+            "lean_base_expected": sum(lean_rate(c["n"], c["base_rate"]) for c in based)}
 
 
 @lru_cache(maxsize=1024)
@@ -182,6 +217,16 @@ def build_pattern_rows(records, assets):
     return rows
 
 
+def attach_baseline(row, baseline):
+    """자산 행과 그 칸들에 평소 상승 비율과 평소 기준 p를 붙인다. baseline = (비율, 날 수) 또는 None"""
+    row["baseline"] = baseline
+    for c in (row["total"], *row["cells"].values()):
+        if c:
+            c["base_rate"] = baseline[0] if baseline else None
+            c["p_base"] = binom_test_p(c["up"], c["n"], baseline[0]) if baseline else None
+    return row
+
+
 def pattern_table(db, period):
     """핵심 자산 10개 × 사건 유형 표 (행 = 자산). 평소 상승 비율을 함께 붙인다"""
     q = (db.query(Return.symbol, Event.category, Return.return_pct).join(Event, Event.id == Return.event_id)
@@ -189,21 +234,25 @@ def pattern_table(db, period):
     classes = dict(db.query(Asset.symbol, Asset.asset_class).filter(Asset.symbol.in_(CORE_ASSETS)))
     assets = {s: (name, unit_for(classes.get(s))) for s, name in CORE_ASSETS.items()}
     rows = build_pattern_rows([(s, c, float(v)) for s, c, v in q], assets)
-    for row in rows:
-        row["baseline"] = baseline_up_rate(row["symbol"], period)
-    return rows
+    return [attach_baseline(row, baseline_up_rate(row["symbol"], period)) for row in rows]
+
+
+def pending_events(events, period):
+    """그 시점이 아직 오지 않아(마지막 가격일 뒤) 핵심 자산 표에서 빠진 사건"""
+    ranges = price_ranges()
+    return [e for e in events
+            if any(missing_reason(e, period, *ranges.get(s, (None, None))) == "after" for s in CORE_ASSETS)]
 
 
 def observe(rows, period, limit=5):
     """표에서 한쪽으로 쏠린 칸을 골라 문장으로 만들고, 우연 기대치와 견준다"""
     types = significance([c for r in rows for c in r["cells"].values()])
-    baselines = {r["symbol"]: r["baseline"] for r in rows}
     lines = []
     for c in types["leaning"][:limit]:
         k, word = (c["up"], "높았다") if c["lean"] == "up" else (c["down"], "낮았다")
-        lines.append({"cell": c, "baseline": baselines.get(c["symbol"]), "text": (
+        lines.append({"cell": c, "text": (
             f"{c['type_name']} {c['n']}건 중 {k}건에서 {PERIOD_PHRASE[period]} 종가가 사건 전날보다 {word}"
-            f" (중앙값 {format_value(c['median'], c['unit'])}, 부호검정 p={c['p']:.3f}).")})
+            f" (중앙값 {format_value(c['median'], c['unit'])}, 부호검정 {p_text(c['p'])}).")})
     return {"lines": lines, "types": types, "totals": significance([r["total"] for r in rows])}
 
 
@@ -324,7 +373,8 @@ def asset_view(db, asset, period="D+30", sort="time"):
               if asset.symbol in json.loads(e.affected_entities or "[]")]
     view = {"asset": asset, "unit": unit, "period": period, "rows": rows, "zero": -lo / span * 100,
             "by_type": by_type, "total": cell_stats(values, unit), "missing": missing, "macro_n": len(events),
-            "first_date": first, "last_date": last, "baseline": baseline_up_rate(asset.symbol, period),
+            "first_date": first, "last_date": last,
+            "stopped": bool(last and data_as_of() and (data_as_of() - last).days > STOPPED_DAYS), "baseline": baseline_up_rate(asset.symbol, period),
             "direct": direct, "returns": found, "leveraged": asset.asset_class == "etf_kr_inverse"}
     view["sentences"] = headline(view)
     return view

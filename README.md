@@ -23,7 +23,8 @@ DB(`backend/db/eventandmoney.db`)에서 센 값이다. KOSPI·S&P 500 마지막 
 | 시점 9개 | D-30, D-7, D-1, D0(사건일), D+1, D+7, D+30, D+180, D+365 |
 | 출처 | Yahoo Finance 조정 종가. 없는 한국 종목 2개(쌍용C&E, 메리츠화재)는 Naver 금융 종가 |
 
-**수익률 정의** — 기준가는 언제나 사건(충격 개시)일 **직전 거래일 종가**다. D+N은 그 기준가에서 N일 뒤(휴장이면 다음 거래일) 종가까지의 변화다.
+**수익률 정의** — 기준가는 사건(충격 개시)일 **직전 거래일 종가**다. D+N은 그 기준가에서 N일 뒤(휴장이면 다음 거래일) 종가까지의 변화다.
+예외는 직전 종가가 없는 상장 종목이다. 이때는 **상장 첫날 종가**가 기준가이고, D0만 **공모가** 대비로 잰다.
 금리는 bp, VIX는 pt, 나머지는 %. 전문은 [backend/services/return_def.py](backend/services/return_def.py), 바꾼 이유는 [docs/data_validation_log.md](docs/data_validation_log.md)에 있다.
 
 ---

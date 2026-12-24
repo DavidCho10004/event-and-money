@@ -87,7 +87,7 @@ def table(header, rows):
 
 def missing_line(events, reason):
     """빠진 사건 안내 한 줄"""
-    names = ", ".join(f"{e.name_ko}({e.event_date.year})" for e in events)
+    names = ", ".join(cv.dated_name(e) for e in events)
     return f"- {reason} {len(events)}건: {names}"
 
 
@@ -130,8 +130,11 @@ def generate_note(db, asset):
                   "30일째가 휴장이면 D+30은 그다음 거래일 값이라 30일 최저보다 낮을 수 있다._", ""]
 
     gone = [missing_line(main["missing"][k], reason) for k, reason in (
-        ("before", "가격 데이터 시작 전이라 빠진 사건"), ("after", "30일 뒤 가격이 아직 없는 사건"), ("gap", "가격 공백으로 빠진 사건"))
-        if main["missing"][k]]
+        ("before", "가격 데이터 시작 전이라 빠진 사건"), ("gap", "가격 공백으로 빠진 사건")) if main["missing"][k]]
+    # 먼 시점은 아직 오지 않았을 수 있다. 상장폐지 종목이면 '아직'이 아니라 끊긴 것이다
+    late = "뒤 가격이 상장폐지 등으로 끊겨 없는 사건" if main["stopped"] else "뒤가 아직 오지 않아 빠진 사건"
+    gone += [missing_line(views[p]["missing"]["after"], f"{p[2:]}일 {late}")
+             for p in ("D+30", "D+180", "D+365") if views[p]["missing"]["after"]]
     parts += gone + ([""] if gone else [])
 
     if main["direct"]:

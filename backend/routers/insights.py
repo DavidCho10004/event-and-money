@@ -17,11 +17,12 @@ templates = None  # register()에서 main.py의 Jinja2Templates로 채운다
 
 
 def register(app, shared_templates):
-    """앱에 라우터를 붙이고, 모든 화면의 푸터가 쓰는 데이터 기준일 함수를 템플릿에 등록한다"""
+    """앱에 라우터를 붙이고, 데이터 기준일(모든 화면의 푸터)과 표기 함수를 템플릿에 등록한다"""
     global templates
     templates = shared_templates
     templates.env.globals.update(data_as_of=cross_view.data_as_of, core_names=cross_view.CORE_ASSETS,
-                                 type_names=cross_view.TYPE_NAMES)
+                                 type_names=cross_view.TYPE_NAMES, josa=cross_view.josa, p_text=cross_view.p_text,
+                                 dated_name=cross_view.dated_name)
     app.include_router(router)
 
 
@@ -44,6 +45,7 @@ def insights(request: Request, period: str = Query("D+30"), db: Session = Depend
         "rows": rows,
         "type_counts": {t: sum(e.category == t for e in events) for t in cross_view.TYPE_NAMES},
         "macro_n": len(events),
+        "pending": cross_view.pending_events(events, period),
         "seen": cross_view.observe(rows, period),
         "min_n": cross_view.MIN_N,
         "ranks": cross_view.shock_rankings(events),

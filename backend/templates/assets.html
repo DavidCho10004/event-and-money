@@ -35,7 +35,7 @@
 {% if g.key == 'etf_kr_inverse' %}<p class="note">일일 수익률의 2배나 −1배를 좇는 상품이라 며칠만 지나도 기초지수의 2배·−1배와 달라진다. 장기 수치는 상품 구조가 만든 값이 섞여 있다.</p>{% endif %}
 {{ asset_rows(g.rows) }}
 {% endfor %}
-<p class="note">흐린 값은 표본 4건 미만. 금리는 bp, VIX는 pt 변화다. 데이터 시작 전에 일어난 사건은 건수에서 빠진다.</p>
+<p class="note">흐린 값은 표본 4건 미만. 금리는 bp, VIX는 pt 변화다. 데이터 시작 전에 일어난 사건과 상장폐지 등으로 가격이 끊긴 뒤의 사건은 건수에서 빠진다.</p>
 
 <style>
     .missing { background: #fff; border: 1px solid #ddd; border-left: 4px solid #e94560; border-radius: 6px; padding: 12px 16px; font-size: 14px; }
