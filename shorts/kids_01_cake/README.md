@@ -9,7 +9,7 @@ Event & Money와 **다른 채널**에 올릴 5살 안팎 어린이용 만화. �
 2. `python say.py` → 목소리. 찍힌 음성인식 결과를 눈으로 확인
 3. `node r.js 1,5,17` → 미리보기 `p1.png` …, 효과음 시각 `cue.json` 갱신
 4. `python snd.py` → `s.wav`
-5. `node r.js` → `f/`에 750장 (약 10분 이상)
+5. `node r.js` → `f/`에 750장 (4코어에서 약 3~4분)
 6. `ffmpeg -framerate 30 -i f/%04d.jpg -i s.wav -shortest -c:v libx264 -crf 17 -pix_fmt yuv420p -c:a aac out.mp4`
 
 동작은 `scene.js`의 `pose(t)`, 카메라는 `cam(t)`, 시각은 맨 위 `CUE`에서 고친다.
