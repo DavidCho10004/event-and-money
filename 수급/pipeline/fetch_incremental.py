@@ -17,15 +17,18 @@
 
 import argparse
 import logging
-import os
-import sys
 import time
 from datetime import datetime, timedelta
 
 import pandas as pd
-from pykrx import stock
 
-import store
+import krx_login
+
+LOGIN_OK = krx_login.ensure_login_or_disable()   # pykrx를 쓰기 전에 (반복 로그인 방지)
+
+from pykrx import stock  # noqa: E402
+
+import store  # noqa: E402
 
 logging.basicConfig(level=logging.WARNING, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("fetch_incremental")
@@ -76,6 +79,8 @@ def fetch_flows_for_day(day: str) -> pd.DataFrame:
                 raise RuntimeError(f"{day} {market} {inv} 수집 실패 (재시도 소진)")
             if df.empty:
                 continue
+            if inv == "개인":   # 거래된 종목이 거의 다 들어 있는 주체 → 종목명 갱신
+                store.update_names(market, df["종목명"])
             part = pd.DataFrame({
                 "날짜": day, "시장": market, "코드": df.index.astype(str),
                 "투자자": inv, "거래대금": df["순매수거래대금"].values,
@@ -131,9 +136,8 @@ def main():
                         help="테스트용: 최근 N거래일만 수집")
     args = parser.parse_args()
 
-    if not (os.environ.get("KRX_ID") and os.environ.get("KRX_PW")):
-        logger.error("KRX_ID / KRX_PW 환경 변수가 없습니다. run_weekly.bat 로 실행하세요.")
-        sys.exit(1)
+    if not LOGIN_OK:
+        logger.warning("KRX 로그인 안 됨 — 로그인 없이 수집합니다.")
 
     now = datetime.now()
     end_dt = now if now.hour >= DAY_COMPLETE_HOUR else now - timedelta(days=1)

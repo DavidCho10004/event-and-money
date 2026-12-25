@@ -18,6 +18,17 @@ if "%KRX_ID%"=="" (
     for /f "usebackq delims=" %%p in (`powershell -NoProfile -Command "$s=Read-Host 'KRX 비밀번호(입력 숨김)' -AsSecureString; $b=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); [Runtime.InteropServices.Marshal]::PtrToStringAuto($b)"`) do set "KRX_PW=%%p"
 )
 
+echo KRX 로그인 확인 중...
+python pipeline\krx_login.py >> "%LOG%" 2>&1
+if errorlevel 1 (
+    echo.
+    echo ⚠ KRX 로그인 실패 - 아이디/비밀번호 또는 계정을 확인하세요 ^(data.krx.co.kr^)
+    echo   로그인 없이 수집을 계속합니다. 다시 입력하려면 Ctrl+C 후 재실행하세요.
+    echo.
+) else (
+    echo KRX 로그인 성공
+)
+
 echo [1/5] 증분 수집 (지난 실행 이후 거래일)...
 python pipeline\fetch_incremental.py >> "%LOG%" 2>&1
 if errorlevel 1 goto :fail_fetch
