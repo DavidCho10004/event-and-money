@@ -20,7 +20,7 @@
 - 데이터 소스: Yahoo Finance (1차 — `scripts/fetch_all_prices.py --engine api`가 v8 chart API를 `requests`로 직접 호출, yfinance는 선택), Naver 차트 API(한국 상장폐지 종목 폴백, 배당 미반영), FRED(보조)
 - 날짜는 **거래소 현지 기준**으로 변환한다(환율은 런던 자정 = 여름철 23:00Z → UTC로 자르면 하루 밀림; 2026-12-24 사고 기록은 `docs/data_validation_log.md`)
 - 모든 가격 데이터는 **Adjusted Close** 기준
-- 환율 데이터는 Yahoo Finance 심볼 사용 (USDKRW=X, USDJPY=X 등)
+- 환율: 원/달러(`USDKRW=X`)는 네이버 고시환율, 나머지(`USDJPY=X`, `EURUSD=X` 등)는 Yahoo Finance를 쓴다. Yahoo 엔·유로는 2010-08-04부터 하루 밀려 있어 수집기가 되돌린다
 - 원본 데이터는 `data/raw/`에 CSV로 저장, 가공 데이터는 `data/processed/`에 저장
 - 사건 목록은 `data/events.json`에서 관리 — 새 사건 추가 시 파이프라인만 다시 돌리면 자동 반영
 

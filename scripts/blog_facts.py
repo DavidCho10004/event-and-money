@@ -60,16 +60,20 @@ def facts_001(result, db):
     n, k = h["n"], sum(r["shallower"] for r in rows)
     low = {r["id"]: r["low"] for r in rows} | {r["prev"]["id"]: r["low_prev"] for r in rows}
     gaps = sorted((r["low"] - r["low_prev"], r["id"], r["prev"]["id"]) for r in rows)
+    close = sum(r["shallower"] and r["low"] - r["low_prev"] < 1 for r in rows)  # 1%p 미만 차이로 얕은 쌍
     energy = [r for r in rows if r["sub_type"] == "energy_war"]
     named = {i: f"{NAMES[i]}({num(low[i])}%)" for i in ("A06", "A03", "A02", "A01", "B05", "B03", "E05", "D05")}
     texts = common_texts(result) + [
         f"{n}쌍을 비교했지만", f"뒤 사건이 더 얕았던 것은 {n}쌍 중 {k}쌍", f"모두 짝지으면 {n}쌍이 나온다",
         f"{k} 대 {n - k}이니", f"{n}쌍이 {k} 대 {n - k}이나 그보다 더 한쪽으로 쏠릴 확률이 {h['p'] * 100:.0f}%다(부호검정 {h['p_text']})",
         f"판정은 {h['verdict']}다", f"{NAMES['A02']}의 {num(low['A02'])}%는",
+        f"\"예\"인 {k}쌍 중 {close}쌍은 차이가 1%p도 되지 않는다. "
+        f"{NAMES['A02']}의 {num(low['A02'])}%는 1차의 {num(low['A01'])}%와, "
+        f"연준 긴축의 {num(low['D06'])}%는 볼커 쇼크의 {num(low['D01'])}%와 거의 같다",
         f"| 30일 안의 최저 종가 (이 글의 기준) | {n}쌍 중 {k}쌍 | {h['p']:.3f} | {h['verdict']} |",
         f"{num(gaps[0][0])}%p({NAMES[gaps[0][1]]}이 {NAMES[gaps[0][2]]}보다 깊음)에서 "
         f"{num(gaps[-1][0])}%p({NAMES[gaps[-1][1]]}이 {NAMES[gaps[-1][2]]}보다 얕음)까지",
-        f"{n}쌍 전체로 보면", f"{db.get(Event, 'A02').anchor}을 자리표시자로",
+        f"{n}쌍 전체로 보면", f"{db.get(Event, 'A02').anchor}을 대표일로",
         f"에너지 전쟁 {len(energy) + 1}건만", f"{len({r['sub_type'] for r in rows})}개 유형의 이웃한 {n}쌍",
         f"짝이 없는 {len(h['excluded'])}건은 뺐다", f"{n}쌍은 작은 표본이다. 그중 {len(energy)}쌍이 에너지 전쟁",
         f"차이 중앙값은 {num(median(g[0] for g in gaps))}%p, 95% 신뢰구간은 {span(h['ci'])}",

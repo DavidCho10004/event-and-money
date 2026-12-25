@@ -234,3 +234,25 @@ def test_naver_fx_skips_unfinished_day():
              {"localTradedAt": "2026-12-23", "closePrice": "1,338.50"}]
     assert [r[0] for r in parse_naver_fx(items, datetime(2026, 12, 25, 1, 0))] == [date(2026, 12, 23)]
     assert parse_naver_fx(items, datetime(2026, 12, 25, 4, 0))[0] == (date(2026, 12, 24), 1334.30, None)
+
+
+def test_eurusd_moves_with_dollar_index_on_same_day():
+    """유로/달러 날짜가 밀리지 않았는지: 2011년 이후 달러지수와 같은 날 반대로 움직여야 한다"""
+    import sqlite3
+    from backend.services.stats import pearson
+    db = sqlite3.connect(Path(__file__).resolve().parent.parent / "backend/db/eventandmoney.db")
+    eur, dxy = ({d: float(v) for d, v in db.execute(
+        "SELECT trade_date, adj_close FROM prices WHERE symbol=? AND trade_date>='2011-01-01'", (s,))}
+        for s in ("EURUSD=X", "DX-Y.NYB"))
+    db.close()
+    days = sorted(set(eur) & set(dxy))
+    pairs = [(eur[b] / eur[a] - 1, dxy[b] / dxy[a] - 1) for a, b in zip(days, days[1:])]
+    assert pearson(*zip(*pairs)) < -0.8
+
+
+def test_undo_late_dates():
+    """경계의 중복 값은 하나로 합치고, 월요일은 금요일로 당긴다"""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+    from fetch_all_prices import undo_late_dates
+    rows = [(date(2010, 8, 3), 1.0, None), (date(2010, 8, 4), 1.0, None), (date(2010, 8, 9), 2.0, None)]
+    assert [r[0] for r in undo_late_dates(rows, date(2010, 8, 4))] == [date(2010, 8, 3), date(2010, 8, 6)]

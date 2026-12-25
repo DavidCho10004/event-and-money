@@ -209,6 +209,9 @@ def build_notes(event, rows, names):
         text = re.split(r"확인 필요\s*[:—]\s*", basis, maxsplit=1)[-1]
         text = re.split(r"\s*출처:", text)[0].strip()
         notes.append(f"기준일 확인 필요: {text}")
+    elif "참고:" in basis:
+        text = re.split(r"\s*출처:", basis.split("참고:", 1)[1])[0].strip()
+        notes.append(f"기준일: {text}")
     if reacts_next_day(event):
         notes.append("사건일 장 마감 뒤(또는 결과가 나오기 전)라 D0는 사건 전 움직임이고, 첫 반응은 D+1에 나타난다.")
     lead = lead_symbol(event)
