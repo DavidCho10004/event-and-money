@@ -94,6 +94,24 @@ def upsert_flows(df: pd.DataFrame) -> None:
     _upsert(df[FLOW_COLS], FLOW_DIR, "flows", FLOW_KEYS)
 
 
+def update_names(market: str, names: pd.Series) -> None:
+    """종목명 목록(names_{시장}.csv)에 새 종목 추가 + 바뀐 이름 반영.
+
+    names: 코드 → 종목명. 빈 이름은 무시하고, 목록에만 있는 종목은 그대로 둔다.
+    """
+    _ensure_dirs()
+    path = PROCESSED_DIR / f"names_{market}.csv"
+    new = names.dropna().astype(str).str.strip()
+    new = new[new != ""]
+    new.index = new.index.astype(str).str.zfill(6)
+    if path.exists():
+        old = pd.read_csv(path, dtype=str).set_index("코드")["회사명"]
+        old.index = old.index.str.zfill(6)
+        new = new.combine_first(old)
+    out = new.rename("회사명").rename_axis("코드").sort_index().reset_index()
+    out.to_csv(path, index=False, encoding="utf-8-sig")
+
+
 def _read_all(dir_path: Path, prefix: str, years=None) -> pd.DataFrame:
     """연도별 parquet을 읽어 결합. years=None이면 전체."""
     files = sorted(dir_path.glob(f"{prefix}_*.parquet"))

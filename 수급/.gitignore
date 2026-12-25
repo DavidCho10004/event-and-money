@@ -9,6 +9,9 @@ data/_checkpoints/
 # 주간 실행 로그 (pykrx가 로그인 ID를 출력하므로 커밋 금지)
 logs/
 
+# 원본 백업 압축 파일 (드라이브 업로드용)
+backup/
+
 # Python
 __pycache__/
 *.py[cod]

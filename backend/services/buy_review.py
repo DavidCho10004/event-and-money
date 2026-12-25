@@ -21,7 +21,7 @@ import csv
 import json
 import re
 from bisect import bisect_right
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 # 데이터가 이 일수를 넘겨 오래되면 화면에 경고 배너 표시
@@ -381,6 +381,11 @@ def get_buy_review(market: str = "KOSPI", q: str | None = None,
             "shown": len(shown), "rows": shown, "is_empty": False}
 
 
+def one_year_before(latest: str) -> str:
+    """차트용 '최근 1년' 시작일 — 최신 거래일의 365일 전 (YYYY-MM-DD)."""
+    return (date.fromisoformat(latest) - timedelta(days=365)).isoformat()
+
+
 def get_stock_detail(code: str, p: str = DEFAULT_PERIOD) -> dict:
     """종목 상세 — 함정 점검 결과 + 스크리너 행 + detail 샤드 1개 로드.
 
@@ -427,6 +432,12 @@ def get_stock_detail(code: str, p: str = DEFAULT_PERIOD) -> dict:
             if v is not None:
                 b[k] = round(b[k] + v, 1)
     weekly = [bucket[k] for k in sorted(bucket)]
+
+    # 화면은 최근 1년만 (주간 합산 뒤에 잘라야 첫 주가 반쪽이 되지 않는다)
+    if series:
+        start = one_year_before(series[-1]["date"])
+        series = [r for r in series if r["date"] >= start]
+        weekly = [w for w in weekly if w["label"] >= start]
 
     meta_path = PROCESSED_DIR / "buy_review_meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}

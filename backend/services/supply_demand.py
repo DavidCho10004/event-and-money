@@ -51,6 +51,11 @@ def get_supply_demand(market: str = "KOSPI", freq: str = "W") -> dict:
     if not rows:
         return {**base, "is_empty": True, "rows": [], "summary": None, "as_of": None}
 
+    # 화면은 최근 1년만 (파일에는 수집된 전체 기간이 쌓인다)
+    from backend.services.buy_review import one_year_before, staleness
+    start = one_year_before(rows[-1]["label"])
+    rows = [r for r in rows if r["label"] >= start]
+
     # 최근 1주 요약 카드는 freq와 무관하게 주간 파일에서
     summary = None
     wpath = PROCESSED_DIR / f"market_flows_{market}_W.csv"
@@ -64,7 +69,6 @@ def get_supply_demand(market: str = "KOSPI", freq: str = "W") -> dict:
                        "inst": _jo(_num(last.get("기관_억"))), "inst_raw": _num(last.get("기관_억")),
                        "indiv": _jo(_num(last.get("개인_억"))), "indiv_raw": _num(last.get("개인_억"))}
 
-    from backend.services.buy_review import staleness
     as_of = rows[-1]["label"]
     stale_days, is_stale = staleness(as_of)
     return {**base, "is_empty": False, "rows": rows,
