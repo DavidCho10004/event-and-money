@@ -58,3 +58,4 @@ shorts/**/*.wav
 shorts/**/*.npy
 shorts/**/s[0-9]*.png
 shorts/**/t[0-9]*.png
+shorts/**/p[0-9]*.png

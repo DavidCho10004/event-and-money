@@ -1,0 +1,7 @@
+// 미리보기: node r.js 1,3.5 (p1.png …)   전체: node r.js (f/0000.jpg …). 처음 한 번 npm install
+const{chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path'),S=__dirname,FPS=30,N=4,only=process.argv[2];fs.mkdirSync(S+'/f',{recursive:true});
+const mt={'.html':'text/html','.js':'text/javascript'};const sv=http.createServer((q,a)=>{const u=q.url.split('?')[0],f=u==='/font.otf'?S+'/../../backend/static/fonts/Pretendard-Bold.otf':path.join(S,path.normalize(u==='/'?'/index.html':u));fs.readFile(f,(e,b)=>{a.writeHead(e?404:200,{'content-type':mt[path.extname(f)]||'application/octet-stream'});a.end(b)})}).listen(0,'127.0.0.1',async()=>{
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const mk=async()=>{const p=await b.newPage({viewport:{width:1080,height:1920}});p.on('pageerror',e=>{console.log('오류',e.message);process.exitCode=1});await p.goto(`http://127.0.0.1:${sv.address().port}/`);await p.waitForFunction('window.ok',null,{timeout:90000});return p};
+if(only){const p=await mk();fs.writeFileSync(S+'/cue.json',JSON.stringify(await p.evaluate(()=>CUE)));for(const t of only.split(',')){await p.evaluate(t=>seek(t),+t);await p.screenshot({path:`${S}/p${t}.png`})}}
+else await Promise.all([...Array(N)].map(async(_,q)=>{const p=await mk(),n=Math.round(await p.evaluate(()=>CUE.total)*FPS);for(let i=q;i<n;i+=N){await p.evaluate(t=>seek(t),i/FPS);await p.screenshot({path:`${S}/f/${String(i).padStart(4,'0')}.jpg`,type:'jpeg',quality:93})}}));
+await b.close();sv.close()});
