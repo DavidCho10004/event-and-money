@@ -1,0 +1,36 @@
+<!DOCTYPE html><meta charset="utf-8"><style>
+@font-face{font-family:P;font-weight:400;src:url(../../backend/static/fonts/Pretendard-Regular.otf)}
+@font-face{font-family:P;font-weight:700;src:url(../../backend/static/fonts/Pretendard-Bold.otf)}
+*{box-sizing:border-box;margin:0}body{width:1080px;height:1920px;background:#12122a;color:#fff;font-family:P;overflow:hidden;position:relative}
+.s{position:absolute;left:80px;right:140px;top:250px;bottom:430px;display:flex;flex-direction:column;justify-content:center;opacity:0}
+.big,.mid,.sm,.r .n,td,th,.num{text-shadow:0 2px 14px rgba(6,6,20,.85)}.big{font-size:104px;font-weight:700;line-height:1.28;letter-spacing:-2px}.mid{font-size:66px;font-weight:700;line-height:1.35;letter-spacing:-1px}.sm{font-size:40px;color:#b4b7cc;line-height:1.5}
+.w{color:#ff8a2b}.a{will-change:transform,opacity}
+.chips{display:flex;flex-wrap:wrap;gap:16px;margin-top:56px}.chip{box-shadow:0 2px 12px rgba(6,6,20,.5);font-size:34px;padding:12px 22px;border-radius:40px;background:#2b2c4a;color:#d5d7e6}.chip.war{background:#ff8a2b;color:#12122a;font-weight:700}
+.bar{height:100px;border-radius:0 14px 14px 0;margin:14px 0 8px}.num{font-size:130px;font-weight:700;letter-spacing:-4px;line-height:1}
+.r{display:flex;align-items:center;height:47px}.r .n{width:330px;text-align:right;font-size:29px;color:#b4b7cc;padding-right:18px;white-space:nowrap}.r.war .n{color:#fff;font-weight:700}
+.p{position:relative;flex:1;height:32px}.p i{position:absolute;top:0;height:32px;border-radius:6px}.axis{position:absolute;width:3px;background:#8a8da8;top:0;bottom:0}
+table{border-collapse:collapse;width:100%;margin-top:50px;font-size:44px}td,th{padding:24px 6px;border-bottom:2px solid #33345a;text-align:right;white-space:nowrap}th{font-size:36px;color:#b4b7cc;font-weight:400}td:first-child,th:first-child{text-align:left}td{font-weight:700}
+.up{color:#ff6b61}.dn{color:#5fb2ff}.pg{position:absolute;left:0;top:0;height:10px;background:#ff8a2b}
+#s3{top:120px;bottom:760px}#s6{top:200px;bottom:640px}#s5{top:220px;bottom:560px}</style><body><canvas id="bg" width="1080" height="1920" style="position:absolute;left:0;top:0"></canvas><div class="pg" id="pg"></div>
+<div class="s" id="s1"><div class="big a">전쟁이 나면</div><div class="big a"><span class="w">유가</span>는 뛰고</div><div class="big a">주가는 떨어진다?</div><div class="mid a" style="margin-top:80px;color:#b4b7cc">직접 세어 봤다</div></div>
+<div class="s" id="s2"><div class="mid a">9/11부터 미국-이란 전쟁까지<br>큰 사건 <span class="w">21건</span></div><div class="chips" id="chips"></div></div>
+<div class="s" id="s3"><div class="mid a">사건 뒤 45일,<br>유가와 주가가<br><span class="w">반대로 움직인 날</span></div><div style="margin-top:56px" class="a"><div class="sm">전쟁 5건</div><div class="bar" id="b1" style="background:#ff8a2b"></div><div class="num w" id="n1"></div></div><div style="margin-top:34px" class="a"><div class="sm">그 밖의 사건 16건</div><div class="bar" id="b2" style="background:#8a8da8"></div><div class="num" id="n2"></div></div></div>
+<div class="s" id="s4"><div class="mid a"><span class="w">전쟁</span>은 모두 반대쪽</div><div class="sm a" style="margin:14px 0 26px">유가와 S&amp;P 500이 같이 움직인 정도</div><div class="a" style="display:flex;font-size:32px;font-weight:700;padding-left:330px;margin-bottom:12px"><span style="width:44.4%;text-align:right;padding-right:16px">← 반대로</span><span style="padding-left:16px">함께 →</span></div><div id="chart"></div></div>
+<div class="s" id="s5"><div class="mid a">그런데 <span class="w">첫 거래일</span>은 달랐다</div><div class="mid a" style="margin-top:12px">반대로 간 전쟁은 5건 중 2건</div><table class="a"><thead><tr><th>전쟁<th>유가<th>S&amp;P 500</thead><tbody id="tb"></tbody></table></div>
+<div class="s" id="s6"><div class="big a">전쟁은<br>5건뿐</div><div class="mid a" style="margin-top:50px">다음에도 그렇다는<br>보장은 없다</div><div class="sm a" style="margin-top:70px">Event &amp; Money<br>자료: Yahoo Finance (WTI 선물, S&amp;P 500)<br>2026-12-23까지<br>투자 조언이 아닙니다 · 내레이션은 AI 음성</div></div>
+<script src="bg.js"></script><script>
+const $=i=>document.getElementById(i),e=x=>1-Math.pow(1-Math.max(0,Math.min(1,x)),3);let D;
+const T=[['s1',0,5.2],['s2',5.2,10.8],['s3',10.8,20.6],['s4',20.6,26.6],['s5',26.6,33.4],['s6',33.4,39.5]];window.TOTAL=39.5;
+window.init=d=>{D=d;const by=[...d.rows].sort((a,b)=>a.year-b.year);
+$('chips').innerHTML=by.map(r=>`<span class="chip a2 ${r.war?'war':''}">${r.name}</span>`).join('');
+const lo=-.6,hi=.75,x=v=>(v-lo)/(hi-lo)*100;
+$('chart').innerHTML=[...d.rows].sort((a,b)=>a.c-b.c).map(r=>`<div class="r ${r.war?'war':''}"><span class="n">${r.name}</span><span class="p"><b class="axis" style="left:${x(0)}%;top:-8px;bottom:-8px"></b><i data-c="${r.c}" style="background:${r.war?'#ff8a2b':'#8a8da8'}"></i></span></div>`).join('');window.X=x;
+const f=v=>v===0?'0.0%':(v>0?'+':'−')+Math.abs(v).toFixed(1)+'%',c=v=>v>0?'up':v<0?'dn':'';
+$('tb').innerHTML=d.wars.map(w=>`<tr class="tr" data-o="${w.oil*w.spx<0}"><td>${w.name.replace(' 테러','').replace('러시아-우크라이나','러-우')}<td class="${c(w.oil)}">${f(w.oil)}<td class="${c(w.spx)}">${f(w.spx)}</tr>`).join('')};
+window.seek=t=>{drawBg(t,D);$('pg').style.width=t/TOTAL*100+'%';for(const[id,a,b]of T){const s=$(id),u=t-a,last=b===TOTAL;s.style.opacity=(u<0||(t>=b&&!last))?0:last?1:Math.min(1,(b-t)/.3);if(u<0)continue;
+const gap=id==='s1'?.55:.3;s.querySelectorAll('.a').forEach((n,i)=>{const p=e((u-i*gap)/.5);n.style.opacity=p;n.style.transform=`translateY(${(1-p)*40}px)`})}
+document.querySelectorAll('.a2').forEach((n,i)=>{const p=e((t-6-i*.11)/.35);n.style.opacity=p;n.style.transform=`scale(${.8+.2*p})`});
+const pw=D.war[0]/D.war[1]*100,po=D.other[0]/D.other[1]*100;[[1,pw,15.4],[2,po,17.7]].forEach(([k,v,st])=>{const p=e((t-st)/1.2);$('b'+k).style.width=v*p+'%';$('n'+k).textContent=Math.round(v*p)+'%';$('n'+k).style.opacity=p>0?1:0});
+document.querySelectorAll('.p i').forEach((n,i)=>{const p=e((t-21.4-i*.09)/.6),c=+n.dataset.c;n.style.left=(c<0?X(c*p):X(0))+'%';n.style.width=(X(Math.abs(c)*p)-X(0))+'%'});
+document.querySelectorAll('.tr').forEach((n,i)=>{const p=e((t-27.6-i*.3)/.4);n.style.opacity=p;n.style.background=n.dataset.o==='true'&&t>29.6?'rgba(255,138,43,.22)':''})};
+</script>

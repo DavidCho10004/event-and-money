@@ -50,3 +50,11 @@ pgdata/
 # Outputs (generated files, but keep charts for deployment)
 outputs/*
 !outputs/charts/
+
+# 쇼츠 결과물 (용량이 커서 제외)
+shorts/**/f/
+shorts/**/*.mp4
+shorts/**/*.wav
+shorts/**/*.npy
+shorts/**/s[0-9]*.png
+shorts/**/t[0-9]*.png
