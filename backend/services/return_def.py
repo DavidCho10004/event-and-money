@@ -20,8 +20,8 @@
   D0는 각 시장의 현지 날짜 기준이다. 한국 장 마감 뒤 터진 미국·유럽발 사건은
   ^KS11의 D0가 사건 전 움직임이고, 첫 반응은 D+1이다.
   USDKRW=X는 Naver 고시환율이다. Yahoo 값은 2011년 이후 날짜가 하루가량 밀려 있어 쓰지 않는다.
-  USDJPY=X·EURUSD=X도 Yahoo에서 같은 밀림이 확인됐지만 아직 보정하지 않았다
-  (docs/data_validation_log.md 2026-12-24 환율 정렬 검증).
+  USDJPY=X·EURUSD=X는 2010-08-04부터 밀린 하루를 수집할 때 되돌린다
+  (docs/data_validation_log.md 2026-12-25).
 """
 from datetime import timedelta
 
@@ -51,8 +51,7 @@ DEFINITION_NOTE = (
 )
 TIMEZONE_NOTE = (
     "시차 주의: 한국 장 마감 뒤 터진 미국·유럽발 사건은 KOSPI의 D0가 사건 전 움직임이고 첫 반응은 D+1이다. "
-    "원/달러는 네이버 고시환율이며, 2024년 이후 값에는 야간 거래분이 섞여 KOSPI보다 먼저 움직인 것처럼 보일 수 있다. "
-    "엔/달러와 유로/달러는 Yahoo 값이 2011년 이후 하루가량 늦어 반응이 D+1에 나타날 수 있다."
+    "원/달러는 네이버 고시환율이며, 2024년 이후 값에는 야간 거래분이 섞여 KOSPI보다 먼저 움직인 것처럼 보일 수 있다."
 )
 LAG_NOTE = f"† = 휴장 등으로 목표일과 실제 거래일이 {LAG_FLAG_DAYS}일 넘게 차이 나거나, 상장 첫날 가격이 없어 며칠 뒤 종가를 기준가로 씀"
 LISTING_NOTE = (

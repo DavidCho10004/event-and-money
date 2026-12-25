@@ -276,8 +276,8 @@ def test_path_recovered_then_deeper_and_day_one_low():
 
 def test_real_event_branches(db):
     """실제 사건에서 하락 없음·미회복·공모주 분기"""
-    head = {i: ei.build_insight(db, _event(db, i))["headline"] for i in ("A02", "M003", "M020", "M026", "C02", "A01")}
-    assert "아래로 마감한 날이 없었고" in head["A02"]
+    head = {i: ei.build_insight(db, _event(db, i))["headline"] for i in ("B02", "M003", "M020", "M026", "C02", "A01")}
+    assert "아래로 마감한 날이 없었고" in head["B02"]
     assert "회복하지 못했다" in head["M003"]
     assert head["M020"].startswith("하이브는 공모가 135,000원 대비 +91.1%인 258,000원에 첫날을 마쳤다.")
     assert "상장 173일 뒤 첫날 종가를 회복했지만, 1년 안에 다시" in head["M020"]

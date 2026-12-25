@@ -58,6 +58,9 @@ NAVER_FX_URL = "https://api.stock.naver.com/marketindex/exchange/{code}/prices?p
 # Yahoo 대신 Naver 고시환율을 쓰는 심볼. Yahoo USDKRW=X는 2011년 이후 날짜가 하루가량 밀려 있다
 # (근거: docs/data_validation_log.md 2026-12-24). 실패해도 Yahoo로 대체하지 않는다 — 날짜가 다른 값이 섞이기 때문.
 NAVER_FX = {"USDKRW=X": "FX_USDKRW"}
+# Yahoo 날짜가 실제보다 하루 늦게 찍히는 환율과 그 시작일. 2010-08-03 값이 08-04에 한 번 더 나오면서
+# 그 뒤로 전부 하루씩 밀렸다 (달러지수와의 상관으로 확인: docs/data_validation_log.md 2026-12-25).
+YAHOO_LATE_FROM = {"USDJPY=X": date(2010, 8, 4), "EURUSD=X": date(2010, 8, 4)}
 NAVER_FX_WORKERS = 4  # 동시에 읽는 쪽 수
 NAVER_MAX_ROWS = 3000  # Naver 차트 API가 돌려주는 최대 일봉 수(실측)
 
@@ -147,6 +150,16 @@ def fetch_naver(code, fetch_start, fetch_end):
             if attempt < MAX_RETRIES:
                 time.sleep(RETRY_DELAY * attempt)
     return []
+
+
+def undo_late_dates(rows, late_from):
+    """late_from부터의 행을 직전 평일로 하루 당긴다. 겹치는 날(경계의 중복 값)은 당긴 쪽을 쓴다"""
+    fixed = {}
+    for d, value, volume in rows:
+        if d >= late_from:
+            d -= timedelta(days=3 if d.weekday() == 0 else 1)
+        fixed[d] = (d, value, volume)
+    return [fixed[d] for d in sorted(fixed)]
 
 
 def parse_naver_fx(items, now_kst):
@@ -258,6 +271,8 @@ def fetch_asset(asset, fetch_start, fetch_end, engine):
         return rows, ("naver_fx" if rows else None)
     fetcher = fetch_yfinance if engine == "yf" else fetch_yahoo_api
     rows = fetcher(asset.yahoo_symbol or asset.symbol, fetch_start, fetch_end)
+    if asset.symbol in YAHOO_LATE_FROM:
+        rows = undo_late_dates(rows, YAHOO_LATE_FROM[asset.symbol])
     if rows:
         return rows, ("yfinance" if engine == "yf" else "yahoo")
     # 한국 종목코드(6자리)면 Naver 폴백
